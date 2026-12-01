@@ -19,7 +19,7 @@
   "dependencies": {
     "@chess-ai-lab/chess-core": "workspace:*",
     "@nestjs/common": "^11.2.12",
-    "@nestjs/core": "^11.2.12",
+    "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^11.2.12",
     "@prisma/client": "^6.19.3",
     "class-transformer": "^0.5.1",
