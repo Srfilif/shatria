@@ -1,0 +1,21 @@
+/* Tailwind v4: @import "../brand/tokens/tailwind-theme.css"; → utilidades bg-ink-900, text-amber-500, font-display… */
+@theme {
+  --color-ink-950: #12110f;
+  --color-ink-900: #1c1a17;
+  --color-ink-800: #292723;
+  --color-ink-700: #363430;
+  --color-ink-600: #484540;
+  --color-ink-500: #69655f;
+  --color-amber-300: #ffd182;
+  --color-amber-400: #ffc158;
+  --color-amber-500: #ffb22e;
+  --color-amber-600: #d19226;
+  --color-amber-700: #9e6e1d;
+  --color-paper-50: #fbf8f3;
+  --color-paper-100: #f7f1e6;
+  --color-paper-300: #d6d1c7;
+  --color-stone-500: #8f8672;
+  --font-display: 'Space Grotesk', Inter, system-ui, sans-serif;
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+}

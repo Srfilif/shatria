@@ -1,0 +1,273 @@
+// Prisma schema for Chess AI Lab.
+//
+// Field names are camelCase in TypeScript; @map keeps the snake_case columns
+// the API and the previous SQLite database used. Timestamps are native
+// `timestamptz` columns; they are serialised to ISO strings in JSON responses.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  passwordSalt String   @map("password_salt")
+  displayName  String   @map("display_name")
+  avatar       String   @default("♟")
+  role         String   @default("learner")
+  createdAt    DateTime @map("created_at") @db.Timestamptz(3)
+
+  // Social: everything public is opt-in (private by default).
+  handle            String?  @unique
+  profileVisibility String   @default("private") @map("profile_visibility")
+  leaderboardOptIn  Boolean  @default(false) @map("leaderboard_opt_in")
+  bio               String?
+
+  sessions     Session[]
+  sentFriendships     Friendship[] @relation("FriendshipRequester")
+  receivedFriendships Friendship[] @relation("FriendshipAddressee")
+  hostedRooms  Room[] @relation("RoomHost")
+  notifications Notification[]
+  ratings      Rating[]
+  joinedRooms  Room[] @relation("RoomGuest")
+  account      Account?
+  games        Game[]
+  inventory    InventoryItem[]
+  loadout      Loadout?
+  lessons      LessonProgress[]
+  exercises    ExerciseProgress[]
+  tacticSolves TacticSolve[]
+  ledger       LedgerEntry[]
+
+  @@map("users")
+}
+
+model Session {
+  tokenHash String   @id @map("token_hash")
+  userId    String   @map("user_id")
+  createdAt DateTime @map("created_at") @db.Timestamptz(3)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Account {
+  userId           String   @id @map("user_id")
+  xp               Int      @default(0)
+  coins            Int      @default(120)
+  reputation       Int      @default(0)
+  rating           Int      @default(800)
+  ratingGames      Int      @default(0) @map("rating_games")
+  tacticsRating    Int      @default(800) @map("tactics_rating")
+  lessonsCompleted Int      @default(0) @map("lessons_completed")
+  tacticsSolved    Int      @default(0) @map("tactics_solved")
+  gamesPlayed      Int      @default(0) @map("games_played")
+  wins             Int      @default(0)
+  losses           Int      @default(0)
+  draws            Int      @default(0)
+  streakCurrent    Int      @default(0) @map("streak_current")
+  streakBest       Int      @default(0) @map("streak_best")
+  lastActiveDay    String?  @map("last_active_day")
+  updatedAt        DateTime @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("accounts")
+}
+
+model LessonProgress {
+  userId      String   @map("user_id")
+  lessonId    String   @map("lesson_id")
+  title       String?
+  levelId     Int?     @map("level_id")
+  attempts    Int      @default(1)
+  bestScore   Float    @default(1) @map("best_score")
+  completedAt DateTime @map("completed_at") @db.Timestamptz(3)
+  updatedAt   DateTime @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, lessonId])
+  @@index([userId, completedAt])
+  @@map("lesson_progress")
+}
+
+model ExerciseProgress {
+  userId       String   @map("user_id")
+  exerciseKey  String   @map("exercise_key")
+  lessonId     String?  @map("lesson_id")
+  stepIndex    Int?     @map("step_index")
+  attempts     Int      @default(0)
+  correctCount Int      @default(0) @map("correct_count")
+  firstCorrect Boolean  @default(false) @map("first_correct")
+  lastAt       DateTime @map("last_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, exerciseKey])
+  @@map("exercise_progress")
+}
+
+model TacticSolve {
+  userId   String   @map("user_id")
+  puzzleId String   @map("puzzle_id")
+  solvedAt DateTime @map("solved_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, puzzleId])
+  @@map("tactic_solves")
+}
+
+model Game {
+  id          String   @id
+  userId      String   @map("user_id")
+  mode        String
+  outcome     String
+  opponent    String   @default("")
+  botId       String?  @map("bot_id")
+  playerColor String   @default("w") @map("player_color")
+  moves       Int      @default(0)
+  accuracy    Float?
+  pgn         String?
+  ratingDelta Int      @default(0) @map("rating_delta")
+  shareToken  String?  @unique @map("share_token")
+  createdAt   DateTime @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("games")
+}
+
+model InventoryItem {
+  userId     String   @map("user_id")
+  itemId     String   @map("item_id")
+  acquiredAt DateTime @map("acquired_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, itemId])
+  @@map("inventory")
+}
+
+model Loadout {
+  userId String @id @map("user_id")
+  board  String
+  pieces String
+  avatar String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("loadout")
+}
+
+model LedgerEntry {
+  id        Int      @id @default(autoincrement())
+  userId    String   @map("user_id")
+  kind      String
+  ref       String?
+  xp        Int      @default(0)
+  coins     Int      @default(0)
+  createdAt DateTime @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, id])
+  @@map("ledger")
+}
+
+/// One row per pair of players. status: pending | accepted | blocked.
+/// For "blocked", requesterId is the player who blocked.
+model Friendship {
+  id          String   @id
+  requesterId String   @map("requester_id")
+  addresseeId String   @map("addressee_id")
+  status      String   @default("pending")
+  createdAt   DateTime @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @map("updated_at") @db.Timestamptz(3)
+
+  requester User @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee User @relation("FriendshipAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, addresseeId])
+  @@index([addresseeId, status])
+  @@index([requesterId, status])
+  @@map("friendships")
+}
+
+/// A live game between two players. The server owns clocks, legality and result.
+/// moves is a JSON array of { uci, san }; the position is rebuilt by replaying it.
+model Room {
+  id            String    @id
+  code          String    @unique
+  hostId        String    @map("host_id")
+  guestId       String?   @map("guest_id")
+  hostColor     String    @map("host_color")
+  baseMs        Int       @map("base_ms")
+  incMs         Int       @map("inc_ms")
+  whiteMs       Int       @map("white_ms")
+  blackMs       Int       @map("black_ms")
+  status        String    @default("waiting")
+  moves         Json      @default("[]")
+  turnStartedAt DateTime? @map("turn_started_at") @db.Timestamptz(3)
+  drawOfferBy   String?   @map("draw_offer_by")
+  rated         Boolean   @default(true)
+  ratingChange  Json?     @map("rating_change")
+  result        String?
+  reason        String?
+  version       Int       @default(0)
+  createdAt     DateTime  @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @map("updated_at") @db.Timestamptz(3)
+  startedAt     DateTime? @map("started_at") @db.Timestamptz(3)
+  endedAt       DateTime? @map("ended_at") @db.Timestamptz(3)
+
+  host  User  @relation("RoomHost", fields: [hostId], references: [id], onDelete: Cascade)
+  guest User? @relation("RoomGuest", fields: [guestId], references: [id], onDelete: SetNull)
+
+  @@index([hostId, status])
+  @@index([guestId, status])
+  @@map("rooms")
+}
+
+/// In-app notification (friend request, accepted request, game challenge).
+model Notification {
+  id        String    @id
+  userId    String    @map("user_id")
+  kind      String
+  data      Json      @default("{}")
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime  @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+/// Online (human vs human) rating per time-control pool, Glicko-2.
+model Rating {
+  userId    String   @map("user_id")
+  pool      String
+  rating    Float    @default(1500)
+  rd        Float    @default(350)
+  vol       Float    @default(0.06)
+  games     Int      @default(0)
+  updatedAt DateTime @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, pool])
+  @@index([pool, rating])
+  @@map("ratings")
+}

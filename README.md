@@ -1,257 +1,233 @@
-# ♟️ Chess AI Lab
+<p align="center">
+  <img src="brand/png/social/readme-banner.png" alt="Shatria — Learn chess with AI" width="100%">
+</p>
 
-**Learn chess, train tactics, play, and then open the hood of the AI.** Chess AI Lab is a
-complete browser-based learning platform built on top of a fully legal chess engine, a
-from-scratch neural network and a reinforcement-learning agent. No backend, no ML libraries
-and no fake data. The interface is React 19 + React Router + HeroUI served by Vite; the
-chess engine, agents and learning domain stay framework-free ES modules.
+<p align="center">
+  <b>Learn chess with AI.</b> An open source chess academy, tactics trainer, bot arena and live online
+  platform — with a neural network you can open up and inspect.
+</p>
 
-> Priority of this project: **functionality > education > visualization > aesthetics.**
+<p align="center">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-ffb22e?style=flat-square&labelColor=1c1a17"></a>
+  <img alt="Tests" src="https://img.shields.io/badge/tests-166%20passing-3ecf8e?style=flat-square&labelColor=1c1a17">
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-API-3178c6?style=flat-square&labelColor=1c1a17">
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-61dafb?style=flat-square&labelColor=1c1a17">
+  <img alt="NestJS 11" src="https://img.shields.io/badge/NestJS-11-e0234e?style=flat-square&labelColor=1c1a17">
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-Prisma-4169e1?style=flat-square&labelColor=1c1a17">
+  <a href="CONTRIBUTING.md"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-ffb22e?style=flat-square&labelColor=1c1a17"></a>
+</p>
+
+<p align="center">
+  <a href="#-quick-start">Quick start</a> ·
+  <a href="#-features">Features</a> ·
+  <a href="#-architecture">Architecture</a> ·
+  <a href="#-engineering-highlights">Engineering highlights</a> ·
+  <a href="#-roadmap">Roadmap</a> ·
+  <a href="README.es.md">Leer en español</a>
+</p>
 
 ---
 
-## 🚀 Run it locally
+## What is Shatria?
 
-```bash
-npm install          # once
-npm start            # dev server → http://localhost:5173
-```
+Shatria (the name nods to *shatranj*, the ancestor of chess) is a full-stack platform for **learning chess and
+understanding AI at the same time**. You can study a 48-lesson academy, train tactics, play bots from 400 to 1900,
+analyse your games, add friends, challenge them to live games with a server-owned clock — and then open the
+*AI Lab* to watch a from-scratch neural network and reinforcement-learning agent learn the game.
 
-```bash
-npm test             # engine + platform suites, then the Vitest UI suite (38 checks)
-npm run test:ui      # only the Vitest UI suite (shell, routing, deep feature flows)
-npm run build        # production build into dist/
-npm run preview      # serve the production build locally
-```
+It is built as a **portfolio-grade open source project**: real accounts, a real economy, real-time play, a rules
+engine shared by client and server, and a test suite that exercises all of it. No ML libraries, no fake data, and
+a deliberate habit of documenting what is *not* done.
 
-Node.js ≥ 18 is required. UI testing uses Vitest + Testing Library + jsdom; the
-domain suites run in plain Node with zero dependencies.
+<p align="center">
+  <img src="docs/screenshots/dashboard-dark.png" alt="Shatria dashboard in the dark theme" width="49%">
+  <img src="docs/screenshots/academy-dark.png" alt="Academy with 9 levels of lessons" width="49%">
+  <img src="docs/screenshots/play-dark.png" alt="Play page with the board and AI Thinking Mode" width="49%">
+  <img src="docs/screenshots/tactics-light.png" alt="Tactics trainer in the light theme" width="49%">
+</p>
+<p align="center"><sub>Dark and light themes, English and Spanish. Screenshots are of a guest session.</sub></p>
 
----
-
-## 🧭 What you can do
+## ✨ Features
 
 ### Learn
+- **Academy** — 9 levels, 48 lessons, graded exercises on a real board (find the move, click the square, choice,
+  true/false, ordering). Sequential unlocking, XP and streaks.
+- **Tactics** — puzzles by theme, a daily puzzle, an Elo-style solver rating, hints and a review queue for the
+  ones you missed. Every solution is played move by move on the real engine.
+- **Analysis** — paste a PGN or analyse a saved game: per-move evaluation, classifications (precise … blunder),
+  accuracy per side, critical moments and recommendations. Honest about its engine (own alpha-beta, not Stockfish).
 
-| Section | What it does |
+### Play
+- **Bots** — six named levels (400–1900) plus the lab agents, with full rules and an optional *AI Thinking Mode*.
+- **Live online games** — create a room, share the link, play with a **server-owned clock**, draw offers,
+  resignation and reconnection. Moves are re-validated by the server on every turn.
+- **Glicko-2 ratings** per time control (bullet / blitz / rapid), rated or friendly games, provisional marks.
+
+### Social (privacy by default)
+- **Public profile** at `/u/handle` and **leaderboards** by category — both strictly opt-in.
+- **Friends** — search, requests, block, friends-only ranking, in-app notifications and **challenges** to a game.
+- **Saved games** in your account (multi-device), downloadable as PGN, and **shareable read-only links** that
+  anyone can open and analyse.
+
+### AI Lab (the educational core)
+- A multilayer perceptron written from scratch (forward pass, backprop, gradient descent), a reinforcement-learning
+  agent with replay memory and ε-greedy exploration, plus heuristic, minimax and random agents.
+- Interactive views: neuron activations, training metrics, A/B experiments, an agent arena with a persistent
+  ranking, and 16 short lessons that explain the ideas.
+
+### Product
+- **Accounts and economy** — scrypt-hashed passwords, HttpOnly sessions, server-decided XP and coins, a cosmetics
+  shop (boards, pieces, avatars) with transactional purchases.
+- **Design system** — warm *Ink & Amber* identity with full dark/light themes (`brand/`), bilingual UI (EN/ES),
+  keyboard-accessible board and navigation.
+
+## 🚀 Quick start
+
+Requirements: **Node.js ≥ 22**, **pnpm ≥ 10**, and **PostgreSQL 14+** (or Docker).
+
+```bash
+git clone https://github.com/Srfilif/shatria.git
+cd shatria
+pnpm install
+
+docker compose up -d                      # PostgreSQL (dev + test databases). Skip if you have your own
+cp apps/api/.env.example apps/api/.env    # adjust DATABASE_URL if needed
+pnpm dev                                  # API on :4000 and web on :5173
+```
+
+Open <http://localhost:5173>. The schema is applied automatically on start. Guest mode works without an account;
+register to unlock the wallet, friends, ratings and online play.
+
+| Command | What it does |
 |---|---|
-| 🏠 **Dashboard** | Today's goal, streak, level progress, recommended next lesson, recommended practice and real activity. |
-| 📚 **Academy** | A 9-level path (levels 0–8) with 48 lessons, broken into units and steps. Lessons mix explanations with graded exercises on a real board: find the move, click a square, multiple choice, true/false, ordering. Progress, retries and unlock rules are persisted. |
-| 🎯 **Tactics** | 12 original puzzles across themes (back rank, forks, pins, skewers, mate, promotion, en passant…). Daily puzzle chosen deterministically by date, solver rating (Elo-style, K=32), hints, explanations, failed-puzzle review queue. Every solution line is played move by move on the real engine. |
-| ♟️ **Play** | PvP hot-seat or PvB against six named bot levels (400–1900) plus the lab agents. Full rules: castling, en passant, promotion, check/mate/stalemate, draws. FEN load, PGN export, undo/redo, board flip, one-click analysis of the finished game. |
-| 📈 **Analysis** | Paste or load a PGN, choose depth (1–4), and get per-move evaluations, classifications (forced, precise, excellent, good, inaccuracy, mistake, blunder), accuracy per side, critical moments and concrete recommendations. Replay any position with the board. |
-| 👤 **Profile** | Real statistics from the persisted profile: XP/level, streak, tactics rating and history, games and win rate, accuracy, missions, achievements, export/import/reset. |
+| `pnpm dev` | API + web with hot reload |
+| `pnpm test` | All suites: API integration (real HTTP + PostgreSQL), engine, platform, UI |
+| `pnpm build` | Production build of the client |
+| `pnpm start` | API serving the built client on a single origin (`:4000`) |
+| `pnpm db:reset` | Drop and recreate the database tables (destructive, dev only) |
+| `node brand/build.mjs` | Regenerate logos, icons, tokens and the brand guide |
 
-### AI Lab (the original educational core)
+## 🐳 Deployment
 
-| Section | What it does |
+One Docker image serves the API and the client; PostgreSQL is the only dependency. Migrations are applied on start
+(`prisma migrate deploy`). Required variables, HTTPS and proxy notes: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
+
+## 🧱 Architecture
+
+```mermaid
+flowchart LR
+  subgraph Client["apps/web — React 19 · HeroUI · Vite"]
+    UI[Features and pages]
+    Lab[Local domain: academy · tactics · AI lab]
+  end
+  subgraph Server["apps/api — NestJS 11 · Prisma"]
+    REST[REST + Server-Sent Events]
+    Rooms[Rooms: clocks · moves · Glicko-2]
+    Social[Friends · notifications · public profiles]
+  end
+  Core[["packages/chess-core<br/>rules engine (ESM)"]]
+  DB[(PostgreSQL)]
+
+  UI --> REST
+  Lab --> Core
+  UI -. same rules .-> Core
+  Rooms --> Core
+  REST --> DB
+  Rooms --> DB
+  Social --> DB
+```
+
+| Area | Technology |
 |---|---|
-| 🧑‍🏫 **AI Lessons** | 16 interactive lessons about AI, ML, RL, policy, weights, backprop, gradient descent, ε-greedy and overfitting, each with a hands-on demo. |
-| 🧠 **AI Lab** | Run all agents on the current position and inspect `State → Action → Reward → Next state` with real encoded features. |
-| 📊 **Training** | Start/pause/resume/stop a real self-play RL run, edit hyperparameters and watch metrics. |
-| 🧬 **Neural Network** | Click neurons to see activations, biases and weights; explore board encodings. |
-| 📉 **Statistics** | Charts fed exclusively by real training metrics. |
-| 🧪 **Experiments** | A/B trainings with everything else fixed; results persist. |
-| 🏟️ **Agent Arena** | Real agent-vs-agent matches with a persistent ranking. |
-| 🫀 **AI vs Brain** | Honest biological-neuron vs artificial-neuron comparison. |
-| 🛠️ **Admin** | Local content workspace: create a structured lesson, validate it, save a draft, publish, unpublish, inspect version history and restore a version. Published lessons appear in the academy path. |
-
----
-
-## ♟️ Chess rules and notation
-
-`src/chess` is the single source of truth for every board in the product — lessons,
-tactics, play and analysis all use the same engine.
-
-- Legal move generation with pins, checks and king safety.
-- Castling (both sides, including rook movement), en passant, promotion (Q/R/B/N).
-- Check, checkmate, stalemate, 50-move rule, threefold repetition and insufficient material.
-- FEN parsing with validation, round-trip serialization, custom starting positions.
-- SAN with disambiguation and `+` / `#` suffixes.
-- UCI move parsing/serialization with legality validation.
-- PGN import/export, including result and move-number handling.
-- Undo/redo, move history, event-based controller. `reset()` preserves listeners.
-
----
-
-## 🤖 Agents and bot levels
-
-The named bot levels are coherent difficulty steps, not a raw slider:
-
-| Level | Name | Rating | Behaviour |
-|---|---|---|---|
-| 1 | Absolute beginner | 400 | Mostly random, occasional captures. |
-| 2 | Beginner | 700 | Shallow search with deliberate mistakes. |
-| 3 | Easy | 1000 | Shallow alpha-beta search. |
-| 4 | Intermediate | 1300 | Deeper search, fewer blunders. |
-| 5 | Advanced | 1600 | Strong local search. |
-| 6 | Expert | 1900 | Deepest bundled search. |
-
-The lab agents remain available: **Random**, **Heuristic**, **Minimax + alpha-beta**,
-**Reinforcement Learning** and **Neural Network** (the same value network used greedily).
-The Minimax vs RL contrast is deliberate: one agent searches, the other learns.
-
-## 🧠 How the learning actually works
+| Client | React 19, React Router 7, HeroUI v3 + Tailwind CSS 4, Vite 8 |
+| Server | NestJS 11, Prisma 6, PostgreSQL, class-validator |
+| Real time | Server-Sent Events + REST (no extra dependency, works with cookies and proxies) |
+| Shared | `packages/chess-core` — one rules engine used by the browser **and** the server |
+| Tests | `node:test` over real HTTP + isolated PostgreSQL schemas, Vitest + Testing Library, plain-Node domain suites |
+| CI | GitHub Actions (tests + build), CodeQL, Dependabot |
 
 ```
-board position
-   │  encode (board.js → featuresToVector)
-   ▼
-10-number feature vector  ──►  NeuralNetwork 10→24→16→1  ──►  V(s) ∈ [-1, 1]
-   │
-   │  for every legal move: simulate it, encode s′, score = -V(s′)
-   ▼
-candidate ranking  ──►  ε-greedy selection (explore with prob. ε / exploit otherwise)
-   │
-   │  after the move: reward = f(captures, check, mate) from the reward table
-   ▼
-experience (s, a, r, s′, done)  ──►  replay memory
-   │
-   │  TD target = r + γ · V(s′)   (or r if done)
-   ▼
-backpropagation + gradient descent on V(s) ≈ target
+shatria/
+├── apps/
+│   ├── web/            React client (features/, shared/, academy/, ai/, analysis/, platform/…)
+│   └── api/            NestJS API (auth, account, progress, shop, social, rooms, domain/)
+├── packages/
+│   └── chess-core/     board, moves, rules, SAN/UCI/PGN — shared by web and api
+├── brand/              logos, icons, banners, tokens and the brand guide (generated)
+├── docs/               architecture, roadmap, social plan, UI evaluation, screenshots
+└── .github/            CI, CodeQL, Dependabot, issue and PR templates
 ```
 
-The network is a real MLP written from scratch in `src/ai/neuralNetwork.js` (forward,
-backprop, gradient descent). Open the file; every equation is commented.
+## 🔧 Engineering highlights
 
----
+What this project demonstrates, beyond "it renders a board":
 
-## 🧪 Analysis is honest
+- **Server-authoritative real-time games.** The server replays the game with the shared engine on every move,
+  validates legality and turn, owns the clocks (with increment and automatic flagging), resolves draws and
+  resignations, and stores the result. The client is never trusted for any of it.
+- **Verified rating maths.** Glicko-2 implemented from the paper and checked against its worked example
+  (1464.06 / 151.52 / 0.05999). Ratings live per time-control pool; short or friendly games do not count.
+- **One engine, two runtimes.** The rules engine lives in `packages/chess-core` and is imported by both the
+  browser and the API — no second implementation to drift.
+- **Privacy by design.** Public data is opt-in; a private and a missing profile return the identical `404`; no
+  email ever appears in a public or friends payload; share links are unguessable and revocable.
+- **Tested at the right level.** 166 automated tests, including end-to-end API suites with two simulated players,
+  a live Server-Sent Events stream, a backdated-clock timeout, and privacy assertions.
+- **Honest scope.** Limitations are documented, not hidden (see [Security](SECURITY.md) and
+  [Known limitations](#-known-limitations)).
+- **A real design system.** Generated brand kit with tokens for CSS, Tailwind and HeroUI, light and dark themes,
+  contrast-checked palette, outlined-text logos and social banners.
 
-The bundled analyser is the project's own alpha-beta search, labelled
-**“Chess AI Lab local engine (alpha-beta)”** everywhere it is used. It is not Stockfish.
-`src/analysis/stockfishAdapter.js` is an optional adapter that only activates when a
-Stockfish binary/engine is explicitly provided by the host; the UI never claims Stockfish is
-running when it is not.
+## 🔐 Security
 
-Training analysis (the AI Lab) and game analysis (the Analysis section) are separate: the
-former explains the neural agent, the latter evaluates a human game with a deterministic
-search.
+Passwords use scrypt; sessions are opaque tokens stored as hashes in HttpOnly cookies; every payload is validated;
+rewards, ratings and results are decided by the server; and responses carry a strict Content-Security-Policy and
+the usual hardening headers. Read the full policy, reporting process and known gaps in
+**[SECURITY.md](SECURITY.md)**.
 
----
+## 🚧 Known limitations
 
-## 💾 Persistence
+- No email verification or password reset yet; no account deletion endpoint.
+- One API process: the rate limiter and the live-game subscribers live in memory (a shared store such as Redis is
+  needed to scale out).
+- Online games have no anti-cheat beyond requiring an account and server-side rules.
+- The analyser is the project's own alpha-beta search, **not Stockfish**; the RL model is toy-scale.
+- Season resets for rankings, in-game chat and moderation tools are not built.
+- The academy curriculum is authored in Spanish; the interface itself is fully bilingual.
+- No formal accessibility audit or penetration test has been done.
 
-All progress lives in `localStorage`; every key is versioned and migrated on load.
+## 🧭 Roadmap
 
-| Key | Contents |
-|---|---|
-| `chess-platform.profile.v1` | XP, level, streak, daily goals, lessons, exercises, tactics rating/history, games, missions, achievements, settings. |
-| `chess-platform.content.v1` | Admin-authored lessons, drafts, publications and version snapshots. |
-| `chess-ai-lab.*` | Original lab keys: model, replay memory, hyperparameters, rewards, metrics, settings, games, experiments, arena results, theme. |
+Detailed plans live in [`docs/`](docs). Next up:
 
-The profile supports export, import and reset. JSON import is validated before it replaces
-state; corrupt data falls back to a fresh profile instead of crashing.
+- [ ] AI coach: personal error review turned into puzzles, spaced repetition, a daily study plan
+- [ ] Opening repertoire trainer
+- [ ] Seasons and archived leaderboards
+- [ ] Email verification, password reset, account deletion and data export
+- [ ] Chat with moderation and reporting
+- [ ] Optional Stockfish adapter packaged separately
 
----
+## 🤝 Contributing
 
-## 📁 Project structure
+Contributions are welcome — bug reports, translations, puzzles, accessibility fixes and features.
+Start with **[CONTRIBUTING.md](CONTRIBUTING.md)** and the **[Code of Conduct](CODE_OF_CONDUCT.md)**.
+Found a vulnerability? Please follow **[SECURITY.md](SECURITY.md)** instead of opening a public issue.
 
-```
-chess-ai-lab/
-├── index.html                     # React mount point
-├── package.json                   # dev / build / test scripts
-├── vite.config.js                 # Vite + React + Tailwind + Vitest
-├── PROJECT_AUDIT.md               # audit, decisions, phases
-├── docs/
-│   ├── ARCHITECTURE.md            # module map, domain models, data flow
-│   ├── ROADMAP.md                 # delivered phases + deferred backend design
-│   └── UI_EVALUATION.md           # UI stack decision (HeroUI) + v1 history
-├── test/
-│   ├── smoke.test.mjs             # engine + AI suite (Node, no DOM)
-│   ├── platform.test.mjs          # notation, curriculum, tactics, profile, analysis (Node)
-│   ├── app.shell.test.jsx         # routes, shell, drawer, theme, all sections (Vitest)
-│   ├── features.test.jsx          # deep flows: analysis, tactics, bot, training, arena, admin
-│   └── setup.js                   # canvas, matchMedia, storage and layout shims
-└── src/
-    ├── main.jsx                   # React entry (router + styles)
-    ├── lab.js                     # domain container (framework-free singletons)
-    ├── app/                       # composition root: App, routes, layout, providers, styles
-    ├── features/                  # one folder per section (pages, hooks, sub-views)
-    ├── shared/                    # design-system kit, hooks, lib (HeroUI adapters)
-    ├── chess/                     # engine: board, moves, rules, notation, game
-    ├── ai/                        # MLP, RL agent, heuristic, minimax, botLevels
-    ├── training/                  # self-play loop, metrics, experiments
-    ├── academy/curriculum.js      # 9 levels → units → lessons → steps
-    ├── platform/                  # profile, gamification, tactics, contentStore
-    ├── analysis/                  # local analyser, classifications, samples
-    ├── visualization/             # board renderer, network view, charts, exerciseBoard
-    ├── data/lessons.js            # AI lesson content
-    └── storage/storage.js         # lab persistence + model import/export
-```
+## 📄 License
 
-Layers only depend downwards: the chess engine knows nothing about AI or React; the AI
-knows nothing about React; features consume the domain through `useLab()` and the
-shared kit. Each layer can be replaced independently.
+Code is released under the **[MIT License](LICENSE)**. The name *Shatria*, its logo and the identity in `brand/`
+are not licensed for use as another project's identity. Third-party fonts, libraries and the tactics puzzle bank
+(CC BY-SA 4.0) are listed in **[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)**.
 
----
+## 👤 Credits
 
-## 🧪 Try this first (5-minute tour)
+Created and maintained by **Andres Felipe Angel Imbacuan** ([**Srfilif**](https://github.com/Srfilif)) —
+[**www.srfilif.dev**](https://www.srfilif.dev).
 
-1. **Academy** → open the first unlocked lesson and finish it. Watch XP and the streak update.
-2. **Tactics** → solve today's puzzle. Open *Show solution* on another puzzle to see the
-   failed-review queue fill.
-3. **Play** → pick the *Easy* bot, enable *AI Thinking Mode*, finish a game, then press
-   **Analyse game**.
-4. **Analysis** → paste your own PGN, set depth 2, and read the move table and key moments.
-5. **AI Lab** → run all agents on one position, then open **Training** and start a short run.
-6. **Admin** → create a one-step lesson, publish it, and find it at the end of level 0.
+If Shatria is useful to you, or you are a recruiter or engineer who would like to talk about the code, I would love
+to hear from you: ⭐ the repository, open an issue, or say hello through the website.
 
----
+Built with the help of the open source community: React, NestJS, Prisma, HeroUI, Tailwind CSS, Vite, and the
+Space Grotesk, Inter and JetBrains Mono typefaces. Thank you.
 
-## ⚠️ Honest limitations
-
-- **Local only.** Profiles, progress and content live in `localStorage` in one browser.
-  There are no accounts, no cloud sync and no server.
-- **No online multiplayer.** Hot-seat and bot play are real. Online play, server-authoritative
-  clocks, matchmaking, Glicko-2 ratings, leaderboards and anti-cheat require a backend and are
-  designed (see `docs/ROADMAP.md`), not simulated.
-- **No server-side admin.** The Admin section is an honest local authoring workspace. Roles,
-  audit logs and multi-author publishing need the backend.
-- **The analyser is local alpha-beta**, not Stockfish. Depth is deliberately capped for browser
-  responsiveness.
-- **The tactics bank is small** (12 original puzzles) and authored for this project under
-  CC BY-SA 4.0. It is a real trainer, not a commercial puzzle database.
-- **The RL model is toy-scale**: a few hundred parameters. It learns material-grabbing
-  behaviour, not grandmaster chess.
-- **“Neural Network” bot mode** is the value network used greedily; it is not a separate
-  architecture.
-- **Languages:** the interface is fully bilingual (English/Spanish) with a header
-  switch, browser detection and a persisted choice. Tactics puzzles and AI lessons are
-  translated both ways. The academy curriculum ships in its authored Spanish, and
-  technical validation messages stay in English; both are explicit v1 scope cuts.
-- Biological metaphors stop at the **AI vs Brain** section.
-- **No formal WCAG audit yet.** Keyboard board navigation, landmarks, live regions and
-  focus styles are implemented, but a full assistive-technology pass is future work.
-
----
-
-## ♿ Accessibility
-
-- The sidebar is a list of real router links with `aria-current="page"`, and a skip
-  link jumps straight to the content region.
-- Below 1024 px navigation moves into a HeroUI drawer with focus trapping, `Escape` to
-  close, and close-on-navigation. React Aria owns labelling, focus and keyboard
-  behaviour for all HeroUI controls (dialogs, tabs, selects, sliders, switches, tables).
-- Board squares expose `role="gridcell"`, a readable square/piece name and one roving tab
-  stop. Arrow keys move focus; Enter/Space activates the square. Locked boards are marked
-  `aria-disabled`.
-- Exercise feedback uses a polite live region, and focus-visible outlines are defined for
-  every interactive element.
-- Dark and light themes share the same semantic colours; `prefers-reduced-motion` disables
-  non-essential animation.
-- The UI stack decision is documented in `docs/UI_EVALUATION.md`.
-- What is still missing: a formal WCAG audit and a full screen-reader pass across every
-  page. These are tracked in `docs/ROADMAP.md`.
-
----
-
-## 🔐 Security posture (static build)
-
-- All imported FEN/PGN/JSON is parsed and validated; PGN size is capped before analysis.
-- The profile importer rejects malformed payloads and merges only known fields.
-- The app renders user-authored content as text nodes/DOM nodes, not via `innerHTML` with
-  untrusted values.
-- There is no auth, no server and no secret in the client. Production hardening (CSP headers,
-  rate limiting, audit logging, server-side authorization) belongs to the backend phase.
+<p align="center"><sub>♟ Learn · Train · Play</sub></p>

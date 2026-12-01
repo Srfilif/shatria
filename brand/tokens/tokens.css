@@ -1,0 +1,56 @@
+/* Shatria — tokens de marca (Ámbar). Generado por brand/build.mjs */
+:root {
+  --shatria-ink-950: #12110f;
+  --shatria-ink-900: #1c1a17;
+  --shatria-ink-800: #292723;
+  --shatria-ink-700: #363430;
+  --shatria-ink-600: #484540;
+  --shatria-ink-500: #69655f;
+  --shatria-amber-300: #ffd182;
+  --shatria-amber-400: #ffc158;
+  --shatria-amber-500: #ffb22e;
+  --shatria-amber-600: #d19226;
+  --shatria-amber-700: #9e6e1d;
+  --shatria-paper-50: #fbf8f3;
+  --shatria-paper-100: #f7f1e6;
+  --shatria-paper-300: #d6d1c7;
+  --shatria-stone-500: #8f8672;
+  --shatria-success: #3ecf8e;
+  --shatria-warning: #f5a524;
+  --shatria-danger: #ef5b5b;
+  --shatria-info: #5aa9ff;
+
+  /* Semánticos — tema oscuro (por defecto) */
+  --shatria-bg: var(--shatria-ink-900);
+  --shatria-surface: var(--shatria-ink-800);
+  --shatria-surface-raised: var(--shatria-ink-700);
+  --shatria-border: var(--shatria-ink-600);
+  --shatria-text: var(--shatria-paper-100);
+  --shatria-text-muted: var(--shatria-stone-500);
+  --shatria-primary: var(--shatria-amber-500);
+  --shatria-primary-hover: var(--shatria-amber-400);
+  --shatria-on-primary: var(--shatria-ink-900);
+
+  --shatria-font-display: 'Space Grotesk', Inter, system-ui, sans-serif;
+  --shatria-font-body: Inter, system-ui, sans-serif;
+  --shatria-font-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+
+  --shatria-radius-sm: 6px; --shatria-radius-md: 10px; --shatria-radius-lg: 16px; --shatria-radius-pill: 999px;
+  --shatria-shadow-sm: 0 1px 2px rgb(0 0 0 / .35);
+  --shatria-shadow-md: 0 8px 24px rgb(0 0 0 / .35);
+  --shatria-ease: cubic-bezier(.2, .7, .2, 1);
+  --shatria-dur-fast: 120ms; --shatria-dur-base: 220ms; --shatria-dur-slow: 420ms;
+}
+[data-theme="light"], .light {
+  --shatria-bg: var(--shatria-paper-50);
+  --shatria-surface: #ffffff;
+  --shatria-surface-raised: var(--shatria-paper-100);
+  --shatria-border: var(--shatria-paper-300);
+  --shatria-text: var(--shatria-ink-900);
+  --shatria-text-muted: #5b5549;
+  --shatria-primary: var(--shatria-amber-500);
+  --shatria-primary-hover: var(--shatria-amber-600);
+  --shatria-on-primary: var(--shatria-ink-900);
+  --shatria-shadow-sm: 0 1px 2px rgb(28 26 23 / .12);
+  --shatria-shadow-md: 0 8px 24px rgb(28 26 23 / .14);
+}

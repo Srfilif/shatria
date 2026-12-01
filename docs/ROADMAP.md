@@ -18,26 +18,43 @@
 | — | UI platform v2: React + React Router + HeroUI + Tailwind, feature folders, owned kit, lazy routes, React Aria accessibility | `src/app/*`, `src/features/*`, `src/shared/*`, `docs/UI_EVALUATION.md` §6 |
 | — | Tests: engine/AI + platform suites (Node) + 38 Vitest UI checks | `npm test` |
 
-Current honest state: a complete **single-player, local-first** chess learning platform with
-real rules, real progress and real analysis, plus the original AI laboratory.
+Current honest state: a **full-stack, single-player** chess learning platform with real rules,
+real progress, real analysis, accounts, a server-owned economy, a cosmetics shop and a
+leaderboard, plus the original AI laboratory. Realtime play between two remote humans is still
+designed, not implemented.
 
-## 2. Explicit non-goals for the static build
+### Accounts, economy and shop (delivered in v3)
 
-These cannot be done correctly without a backend, so they are not faked:
+| Area | What is real |
+|---|---|
+| Accounts | Email + scrypt password, HttpOnly cookie sessions, display name, avatar, joined date. |
+| Wallet | Server-decided XP and coins from lessons, tactics and games; ledger of every movement. |
+| Ratings | Elo-style play rating against named bot levels; Elo-style tactics rating. |
+| Reputation | 0–100 score recomputed from lessons, solved tactics, finished games and win rate. |
+| History | Finished bot games (result, moves, accuracy, PGN, rating delta) stored per account. |
+| Shop | Server catalogue of boards, piece sets and avatars; transactional purchase and ownership-checked equip. |
+| Leaderboard | Public top 25 by play rating. |
+| Progress sync | Lesson completions and every exercise answer stored per account; sign-in merges both directions without re-paying rewards. |
+| Guest mode | Everything local keeps working; server calls are skipped until sign-in. |
+| Tests | `apps/api/test/api.test.ts` over real HTTP with isolated PostgreSQL schemas. |
 
-- Online multiplayer and matchmaking.
-- User accounts, password reset, OAuth, server sessions.
-- Server-authoritative clocks and move validation.
-- Online ratings (Glicko-2), leaderboards and seasons.
+## 2. Explicit non-goals / still missing
+
+These cannot be done correctly without more infrastructure, so they are not faked:
+
+- Online multiplayer and matchmaking between remote humans.
+- Server-authoritative clocks and live move validation.
+- Online ratings against humans (Glicko-2), seasons and anti-cheat.
+- OAuth/social login, email verification, password reset and account deletion.
 - Multi-author content roles, audit logs and server-side publishing.
-- Anti-cheat, fair-play review, rate limiting and abuse controls.
+- Server-side validation of lesson/puzzle ids against authored content (rewards are bounded by daily caps for now).
 
-## 3. Phase 7 — Backend design (not implemented)
+## 3. Phase 7b — Realtime multiplayer design (not implemented)
 
 ### 3.1 Stack
 
-- **Node.js + TypeScript** service (or NestJS if the team prefers a framework; the module
-  boundaries below stay the same).
+- **NestJS 11 + TypeScript** (the current API); the module boundaries below are the same
+  feature-module split already used by `apps/api`.
 - **PostgreSQL** for users, games, ratings, content and audit records.
 - **WebSocket** gateway for live games; **REST** for auth, profile and content.
 - **Redis** for presence, matchmaking queues and short-lived game state.

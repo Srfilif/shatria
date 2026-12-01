@@ -1,0 +1,38 @@
+{
+  "name": "@chess-ai-lab/api",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Chess AI Lab API: NestJS + Prisma service for accounts, progression, games and shop.",
+  "main": "dist/main.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "prisma generate && tsc -p tsconfig.build.json",
+    "start": "prisma migrate deploy && node dist/main.js",
+    "test": "prisma generate && tsc -p tsconfig.test.json && node --test --test-concurrency=1 dist-test/test/glicko2.test.js dist-test/test/api.test.js dist-test/test/migration.test.js",
+    "db:push": "node scripts/db-push.mjs",
+    "db:reset": "node scripts/db-push.mjs --reset",
+    "db:migrate": "prisma migrate dev"
+  },
+  "dependencies": {
+    "@chess-ai-lab/chess-core": "workspace:*",
+    "@nestjs/common": "^11.2.12",
+    "@nestjs/core": "^11.2.12",
+    "@nestjs/platform-express": "^11.2.12",
+    "@prisma/client": "^6.19.3",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "express": "^5.3.0",
+    "prisma": "6.19.3",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.10",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
+  }
+}

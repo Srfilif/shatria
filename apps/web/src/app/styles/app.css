@@ -1,0 +1,76 @@
+/**
+ * app.css — Global styles for the React + HeroUI application.
+ *
+ * HeroUI v3 ships its own Tailwind v4 theme, so a single import wires both.
+ * `chess.css` keeps the hand-written rules owned by the framework-free
+ * visualizers (board, pieces, network diagram, charts); everything else is
+ * Tailwind utilities plus HeroUI components.
+ */
+
+@import "@heroui/react/styles";
+@import "./brand.css";
+@import "./chess.css";
+
+/* Class-based dark mode for our own utilities (HeroUI toggles `.dark`). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--shatria-font-body);
+  min-height: 100vh;
+  background:
+    radial-gradient(900px 520px at 12% -8%, rgb(255 178 46 / 0.07), transparent 62%),
+    radial-gradient(760px 460px at 100% 2%, rgb(255 178 46 / 0.04), transparent 58%),
+    var(--background);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: rgb(255 178 46 / 0.35);
+}
+
+/* One subtle enter transition per route change (disabled by reduced-motion). */
+#content > * {
+  animation: page-enter 0.25s ease both;
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Marca: títulos en Space Grotesk, notación en JetBrains Mono. */
+h1, h2, h3 {
+  font-family: var(--shatria-font-display);
+  letter-spacing: -0.01em;
+}
+code, kbd, pre {
+  font-family: var(--shatria-font-mono);
+}

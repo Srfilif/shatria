@@ -1,6 +1,7 @@
 node_modules/
 vendor/
 dist/
+dist-test/
 build/
 .next/
 .venv/
@@ -18,3 +19,15 @@ storage/logs/
 storage/framework/cache/
 storage/framework/sessions/
 storage/framework/views/
+apps/api/data/
+*.db
+*.db-shm
+*.db-wal
+.freebuff/
+.claude/
+
+# Local scratch
+node_trace.*.log
+
+# Generated duplicate of the brand guide used only for publishing as an artifact
+brand/guide/artifact.html

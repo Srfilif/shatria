@@ -6,11 +6,14 @@
 > and manual reasoning about the game-state transitions.
 
 > **Post-audit implementation status.** The audit below is preserved as the decision record.
-> Phases 1–6 and 8 have since been implemented and are covered by 64 checks
-> (25 engine/AI + 30 platform + 9 jsdom UI). Phase 7 (online multiplayer, auth,
-> server-authoritative clocks, Glicko-2, leaderboards) remains deliberately deferred and is
-> designed in `docs/ROADMAP.md`. Current architecture is documented in
-> `docs/ARCHITECTURE.md`.
+> Phases 1–6 and 8 were implemented and are now covered by the monolithic test suite; v3 moved
+> the client to `apps/web` and added `apps/api` (accounts, sessions, wallet, ratings,
+> reputation, game history, shop inventory, leaderboard). Those server features are covered by
+> an HTTP integration suite with isolated PostgreSQL schemas. v4 migrated that backend to
+> NestJS 11 + Prisma on PostgreSQL without changing the HTTP contract; the "do not migrate to NestJS"
+> recommendation in §1 is therefore superseded. Realtime online multiplayer,
+> server-authoritative clocks and matchmaking remain deliberately deferred and are designed in
+> `docs/ROADMAP.md`. Current architecture is documented in `docs/ARCHITECTURE.md`.
 
 ---
 

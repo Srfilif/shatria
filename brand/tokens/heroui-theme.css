@@ -1,0 +1,48 @@
+/* HeroUI v3: importar DESPUÉS de "@heroui/react/styles". Shatria Ámbar para tema oscuro (.dark) y claro (.light). */
+:root {
+  --accent: #ffb22e;
+  --accent-foreground: #1c1a17;
+  --radius: 0.625rem;
+}
+.dark, [data-theme="dark"] {
+  --background: #1c1a17;
+  --foreground: #f7f1e6;
+  --surface: #292723;
+  --surface-secondary: #363430;
+  --surface-tertiary: #484540;
+  --overlay: #363430;
+  --muted: #8f8672;
+  --default: #363430;
+  --default-foreground: #f7f1e6;
+  --field-background: #363430;
+  --field-foreground: #f7f1e6;
+  --segment: #484540;
+  --segment-foreground: #f7f1e6;
+  --border: #484540;
+  --separator: #363430;
+  --focus: #ffb22e;
+  --link: #ffc158;
+  --success: #3ecf8e; --warning: #f5a524; --danger: #ef5b5b;
+}
+.light, [data-theme="light"] {
+  --background: #fbf8f3;
+  --foreground: #1c1a17;
+  --surface: #ffffff;
+  --surface-secondary: #f7f1e6;
+  --surface-tertiary: #e7e1d7;
+  --overlay: #ffffff;
+  --muted: #5b5549;
+  --default: #ebe6db;
+  --default-foreground: #1c1a17;
+  --field-background: #ffffff;
+  --field-foreground: #1c1a17;
+  --field-border: #d6d1c7;
+  --segment: #ffffff;
+  --segment-foreground: #1c1a17;
+  --border: #d6d1c7;
+  --separator: #e3ded3;
+  --focus: #d19226;
+  --link: #9e6e1d;
+  --accent-soft-foreground: #7a4d06;
+  --warning: #b87a00;
+}

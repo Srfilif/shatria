@@ -1,18 +1,23 @@
 # Architecture — Chess AI Lab Platform
 
-> Status: current implementation (v2: React + HeroUI + React Router). See `ROADMAP.md`
-> for deferred backend work.
+> Status: current implementation (v3: pnpm workspace with `apps/web` + `apps/api`).
+> `ROADMAP.md` tracks the realtime multiplayer work that is still deferred.
 
 ## 1. Shape of the system
 
-Chess AI Lab is a **Vite + React 19 single-page application** with client-side routing
-(React Router) and a HeroUI v3 + Tailwind CSS v4 interface. There is no server: all
-progress lives in `localStorage`. `src/main.jsx` mounts the router; `src/app/App.jsx`
-is the composition root (providers + route table); `src/lab.js` still owns the
-long-lived domain singletons (game, agent, trainer, profile, content store).
+Chess AI Lab is a **pnpm workspace**. `apps/web` is a Vite + React 19 single-page
+application with client-side routing (React Router) and a HeroUI v3 + Tailwind CSS v4
+interface. `apps/api` is a NestJS 11 + Prisma service on PostgreSQL that owns accounts,
+sessions, the wallet, ratings, reputation, finished games and the shop inventory.
+
+What stays where is deliberate: the chess engine, agents, academy, tactics and the local
+learner profile remain framework-free ES modules in the client, so they work offline and in
+plain Node tests. The server owns anything that must not be forgeable (money, ownership,
+ratings, account identity). A guest can use the entire learning platform; the account adds
+the server-side layer.
 
 ```
-index.html
+apps/web/index.html
   └── src/main.jsx                 React entry (router + styles)
         └── src/app/               composition root: App, routes, layout, providers
               ├── src/features/    one folder per section (pages + hooks + components)
@@ -26,6 +31,18 @@ index.html
               ├── src/analysis/    local game analysis + optional Stockfish adapter
               ├── src/visualization/ board renderer, network view, canvas charts
               └── src/storage/     lab persistence and model export/import
+
+apps/api/
+  ├── prisma/schema.prisma         data model mapped onto snake_case tables/columns
+  ├── src/main.ts                  server entry + .env loading
+  ├── src/bootstrap.ts             Nest app: /api prefix, pipes, filter, static web build
+  ├── src/app.module.ts            feature module composition
+  ├── src/prisma/                  PrismaService + legacy progress migration
+  ├── src/auth/                    scrypt hashes, sessions, guards, DTOs
+  ├── src/account/                 profile, history, ledger, leaderboard
+  ├── src/progress/                lessons, exercises, tactics, games, import
+  ├── src/shop/                    catalogue, purchase, equip
+  └── src/domain/                  catalogue + economy rules
 ```
 
 Dependency rule: **layers only depend downwards**. The chess engine knows nothing about AI
@@ -41,6 +58,8 @@ components open for extension via props and variants (OCP); features depend on t
 consumers never depend on methods they do not use (ISP).
 
 ## 2. Modules
+
+Unless noted, paths are under `apps/web/src`.
 
 | Path | Responsibility |
 |---|---|
@@ -247,7 +266,7 @@ jsdom has no canvas implementation, so `test/setup.js` installs a no-op 2D conte
 has no methods and would shadow jsdom's). Chart data logic is covered without pixels;
 canvas panels are smoke-tested for render safety only.
 
-Run everything with `npm test` (engine + platform + 54 UI checks).
+Run everything from the repository root with `pnpm test`: 15 API integration/migration checks, 25 engine/AI checks, 32 platform checks and 55 UI checks.
 
 ## 8. Internationalization
 
@@ -273,3 +292,85 @@ as stored, and technical validation messages stay in English.
 4. **Progress is a domain model.** UI counters are never the source of truth.
 5. **No simulated backend.** Online multiplayer, accounts, server clocks, ratings and
    leaderboards are not faked; they are designed for Phase 7.
+
+## 9. Backend (apps/api)
+
+Added in v3 as a workspace package and migrated to **NestJS 11 + Prisma** in v4. It is not a
+mock: it owns accounts, money and records.
+
+```
+browser ──/api (HttpOnly cookie)──► Nest app ──► Prisma ──► PostgreSQL
+   ▲                                    │
+   └──────── built client ◄─────────────┘  (production only)
+```
+
+| Path | Responsibility |
+|---|---|
+| `api/prisma/schema.prisma` | Models and column mappings; applied with `prisma db push`. |
+| `api/src/prisma/prisma.service.ts` | Connect/disconnect lifecycle and `DATABASE_URL` validation. |
+| `api/src/prisma/legacy-progress.ts` | Folds `lesson_completions` into `lesson_progress` on boot. |
+| `api/src/auth/auth.service.ts` | Registration, login, scrypt hashes and opaque sessions. |
+| `api/src/auth/session.guard.ts` | Resolves the cookie into a request auth context or throws 401. |
+| `api/src/domain/catalogue.ts` | Server-owned shop catalogue, free items, default loadout, starter coins. |
+| `api/src/domain/economy.ts` | XP/coin rewards, Elo updates, reputation formula, account serialization. |
+| `api/src/auth/auth.controller.ts` | Register, login, logout, session lookup. |
+| `api/src/account/account.controller.ts` | Profile update, game history, ledger; leaderboard is public. |
+| `api/src/progress/progress.controller.ts` | Lesson, exercise, tactic and game events with server-decided rewards. |
+| `api/src/shop/shop.controller.ts` | Catalogue, transactional purchase, ownership-checked equip. |
+| `api/src/bootstrap.ts` | `/api` prefix, ValidationPipe, 512 kB JSON limit, SPA fallback, error envelope. |
+
+### Session flow
+
+1. `POST /api/auth/register` hashes the password (scrypt + per-user salt) and creates the
+   `users`, `accounts`, `loadout` and free-inventory rows in one transaction.
+2. The session token is random; only its SHA-256 hash is stored. The browser receives it in an
+   `HttpOnly; SameSite=Lax` cookie (`Secure` when `COOKIE_SECURE=true`).
+3. Each request runs through `SessionGuard`, which loads session → user and rejects anonymous
+   callers with 401.
+4. In development Vite proxies `/api` so the cookie is same-origin; in production Nest serves
+   `apps/web/dist` itself.
+
+### Progression flow
+
+```
+LessonPlayer.finish ─► local profile.completeLesson   (optimistic, offline-capable)
+                    └► POST /api/progress/lesson
+                         └─ first completion? (lesson_completions)
+                            ├─ yes: 40 XP (score-weighted), 20 coins, lessons_completed++
+                            └─ no:   8 XP, 4 coins
+                            then: streak, ledger row, reputation, saveAccount
+                    ◄─ full account payload → AuthProvider mirrors wallet + inventory
+```
+
+Every exercise answer is mirrored with `POST /api/progress/exercise`: attempts and correct
+answers accumulate, the first correct answer pays 2 XP once, and the server caps exercise XP per
+day. Tactics and games follow the same event pattern; game posts carry a client `gameId`, so
+retries are idempotent.
+
+### Progress sync on sign-in
+
+```
+AuthProvider.syncLearning()
+  → GET  /api/progress              { lessons[], exercises[], totals }
+  → profile.mergeRemoteProgress()   max counters, earliest completion, OR firstCorrect
+  → localProgressSnapshot(profile) + diffForImport(local, remote)
+  → POST /api/progress/import       only entries the server lacks or knows worse about
+  → hydrate(account) + merge returned snapshot + lab.refresh()
+```
+
+Importing history never re-pays XP or coins: it restores attempts, best scores and completion
+dates, and recomputes `lessons_completed` from the stored rows. This is how a second browser
+recovers academy unlocks without turning local progress into a coin mint. Guests skip the whole
+flow and keep working from the local profile.
+
+### Deliberate constraints
+
+1. **Server owns money.** Prices, rewards, ownership and equipping are server rules; the
+   client renders the payload it receives.
+2. **Prisma + PostgreSQL, one API process by default.** Data is shared through PostgreSQL, but
+   the auth rate limiter is process-local; horizontal scale needs a shared limiter and a
+   connection pooler.
+3. **Cookie sessions, not storage tokens.** XSS cannot read the session; CSRF is bounded by
+   SameSite=Lax plus JSON-only mutating requests.
+4. **No fake online play.** The play rating is earned against bots and labelled as such;
+   there is no matchmaking UI.
