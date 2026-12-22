@@ -4,7 +4,16 @@
   "private": true,
   "description": "Shared chess rules engine: board, move generation, rules, SAN/UCI/PGN. Used by the web client and the API (server-authoritative games).",
   "type": "module",
+  "scripts": {
+    "build": "node build-cjs.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
   "exports": {
-    "./*": "./*.js"
+    "./*": {
+      "import": "./*.js",
+      "require": "./cjs/*.cjs"
+    }
   }
 }

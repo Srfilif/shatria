@@ -1,0 +1,51 @@
+{
+  "name": "shatria",
+  // One deployment: apps/web (Vite, static) and apps/api (NestJS, under /api).
+  // The Node.js adapter runs the project build, then packages both the server
+  // and the already-built client in .amplify/.
+  "deploy": {
+    "install": "pnpm install --frozen-lockfile",
+    "build": "npx @aws-amplifygen3/adapter-nodejs build --entrypoint apps/api/dist/main.js --route /api --static-dir apps/web/dist",
+    "output_directory": ".amplify"
+  },
+  // The adapter serves the static files only, so each client route is rewritten
+  // to index.html. Keep this list in step with apps/web/src/app/routes.jsx and
+  // App.jsx.
+  "routes": {
+    "/login": { "to": "/index.html" },
+    "/academy": { "to": "/index.html" },
+    "/tactics": { "to": "/index.html" },
+    "/play": { "to": "/index.html" },
+    "/play/room/:code": { "to": "/index.html" },
+    "/analysis": { "to": "/index.html" },
+    "/shop": { "to": "/index.html" },
+    "/online": { "to": "/index.html" },
+    "/friends": { "to": "/index.html" },
+    "/profile": { "to": "/index.html" },
+    "/lessons": { "to": "/index.html" },
+    "/ai-lab": { "to": "/index.html" },
+    "/training": { "to": "/index.html" },
+    "/network": { "to": "/index.html" },
+    "/statistics": { "to": "/index.html" },
+    "/experiments": { "to": "/index.html" },
+    "/arena": { "to": "/index.html" },
+    "/brain": { "to": "/index.html" },
+    "/admin": { "to": "/index.html" },
+    "/g/:token": { "to": "/index.html" },
+    "/u/:handle": { "to": "/index.html" }
+  },
+  "spa_fallback": "/index.html",
+  "backend": {
+    "auth": {
+      "appName": "shatria",
+      // The app has its own scrypt sessions, so Amplify sign-in is off.
+      "emailAndPassword": {
+        "enabled": false
+      }
+    }
+  },
+  "env": {
+    "production": {},
+    "preview": {}
+  }
+}

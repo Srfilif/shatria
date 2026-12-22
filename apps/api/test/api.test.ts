@@ -18,6 +18,10 @@ let base = '';
 let db: TestDatabase;
 let cookie = '';
 
+// The console mail driver is how the test app reads the verification link.
+process.env.MAIL_DRIVER = 'log';
+process.env.MAIL_EXPOSE_DEV_TOKENS = 'true';
+
 before(async () => {
   db = await createTestDatabase('test_api');
   process.env.DATABASE_URL = db.url;
@@ -56,6 +60,42 @@ function rememberCookie(response: { setCookie: string[] }): void {
   }
 }
 
+/**
+ * Full sign-up: register (pending), verify with the email link, then sign in.
+ * Registration no longer opens a session, so every test starts here.
+ */
+async function signUpVerified(
+  email: string,
+  password: string,
+  displayName?: string,
+): Promise<{ registered: Awaited<ReturnType<typeof call>>; login: Awaited<ReturnType<typeof call>> }> {
+  const registered = await call('/api/auth/register', {
+    method: 'POST',
+    body: { email, password, displayName },
+    auth: false,
+  });
+  assert.equal(registered.status, 201, 'registration succeeds');
+  assert.equal(registered.data.verificationRequired, true);
+  assert.equal(registered.setCookie.length, 0, 'no session before verification');
+  if (!registered.data.devToken) throw new Error('verification token missing in the test app');
+
+  const verified = await call('/api/auth/verify-email', {
+    method: 'POST',
+    body: { token: registered.data.devToken },
+    auth: false,
+  });
+  assert.equal(verified.status, 200, 'the verification link activates the account');
+
+  const login = await call('/api/auth/login', {
+    method: 'POST',
+    body: { email, password },
+    auth: false,
+  });
+  assert.equal(login.status, 200, 'a verified account can sign in');
+  rememberCookie(login);
+  return { registered, login };
+}
+
 test('accounts, progression, shop and history', async t => {
   await t.test('health is public', async () => {
     const health = await call('/api/health');
@@ -74,25 +114,54 @@ test('accounts, progression, shop and history', async t => {
     assert.match(csp, /object-src 'none'/);
   });
 
-  await t.test('register creates an account with a session and starter kit', async () => {
-    const response = await call('/api/auth/register', {
+  await t.test('register creates a pending account, and the email link activates it', async () => {
+    const registered = await call('/api/auth/register', {
       method: 'POST',
       body: { email: 'learner@example.com', password: 'correct-horse', displayName: 'Ada' },
+      auth: false,
     });
-    assert.equal(response.status, 201);
-    assert.ok(response.setCookie.some(value => value.startsWith('chess_session=')));
-    rememberCookie(response);
-    assert.equal(response.data.user.displayName, 'Ada');
-    assert.equal(response.data.account.coins, 120);
-    assert.equal(response.data.account.level, 1);
-    assert.equal(response.data.account.reputation, 30);
-    assert.deepEqual(response.data.loadout, {
+    assert.equal(registered.status, 201);
+    assert.equal(registered.data.verificationRequired, true);
+    assert.equal(registered.setCookie.length, 0, 'registration opens no session');
+
+    // The password is right, but the address is not verified yet.
+    const blocked = await call('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'learner@example.com', password: 'correct-horse' },
+      auth: false,
+    });
+    assert.equal(blocked.status, 403);
+    assert.equal(blocked.data.error.code, 'email_not_verified');
+
+    assert.ok(registered.data.devToken);
+    const verified = await call('/api/auth/verify-email', {
+      method: 'POST',
+      body: { token: registered.data.devToken },
+      auth: false,
+    });
+    assert.equal(verified.status, 200);
+
+    const login = await call('/api/auth/login', {
+      method: 'POST',
+      body: { email: 'learner@example.com', password: 'correct-horse' },
+      auth: false,
+    });
+    assert.equal(login.status, 200);
+    assert.ok(login.setCookie.some(value => value.startsWith('chess_session=')));
+    rememberCookie(login);
+
+    assert.equal(login.data.user.displayName, 'Ada');
+    assert.equal(login.data.user.status, 'active');
+    assert.equal(login.data.account.coins, 120);
+    assert.equal(login.data.account.level, 1);
+    assert.equal(login.data.account.reputation, 30);
+    assert.deepEqual(login.data.loadout, {
       board: 'board-classic',
       pieces: 'pieces-classic',
       avatar: 'avatar-pawn',
     });
-    assert.ok(response.data.inventory.includes('board-classic'));
-    assert.ok(response.data.items.length >= 12);
+    assert.ok(login.data.inventory.includes('board-classic'));
+    assert.ok(login.data.items.length >= 12);
   });
 
   await t.test('session lookup works and rejects anonymous callers', async () => {
@@ -458,12 +527,7 @@ test('friends: requests, privacy, blocking and friends ranking', async t => {
   };
   const signUp = async (name: string, handle: string, visibility: 'public' | 'private') => {
     cookie = '';
-    const reg = await call('/api/auth/register', {
-      method: 'POST',
-      body: { email: `${name}@friends.test`, password: 'correct-horse', displayName: name },
-    });
-    assert.equal(reg.status, 201);
-    rememberCookie(reg);
+    await signUpVerified(`${name}@friends.test`, 'correct-horse', name);
     sessions[name] = cookie;
     const patch = await call('/api/account/profile', { method: 'PATCH', body: { handle, profileVisibility: visibility } });
     assert.equal(patch.status, 200);
@@ -579,12 +643,7 @@ test('rooms: live games with a server-owned clock', async t => {
   };
   for (const name of ['Rita', 'Saul', 'Tomas']) {
     cookie = '';
-    const reg = await call('/api/auth/register', {
-      method: 'POST',
-      body: { email: `${name}@rooms.test`, password: 'correct-horse', displayName: name },
-    });
-    assert.equal(reg.status, 201);
-    rememberCookie(reg);
+    await signUpVerified(`${name}@rooms.test`, 'correct-horse', name);
     sessions[name] = cookie;
   }
   const play = async (room: string, who: string, uci: string) => {
@@ -761,11 +820,7 @@ test('notifications: friend requests and challenges', async t => {
   };
   for (const [name, handle] of [['Uma', 'uma_notify'], ['Vera', 'vera_notify']] as const) {
     cookie = '';
-    const reg = await call('/api/auth/register', {
-      method: 'POST',
-      body: { email: `${name}@notify.test`, password: 'correct-horse', displayName: name },
-    });
-    rememberCookie(reg);
+    await signUpVerified(`${name}@notify.test`, 'correct-horse', name);
     sessions[name] = cookie;
     await call('/api/account/profile', { method: 'PATCH', body: { handle, profileVisibility: 'public' } });
   }
@@ -843,11 +898,7 @@ test('online ratings: Glicko-2 per time-control pool', async t => {
   };
   for (const name of ['Ula', 'Vico']) {
     cookie = '';
-    const reg = await call('/api/auth/register', {
-      method: 'POST',
-      body: { email: `${name}@rating.test`, password: 'correct-horse', displayName: name },
-    });
-    rememberCookie(reg);
+    await signUpVerified(`${name}@rating.test`, 'correct-horse', name);
     sessions[name] = cookie;
   }
   const play = async (room: string, who: string, uci: string) => {

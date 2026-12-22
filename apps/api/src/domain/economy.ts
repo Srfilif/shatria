@@ -96,6 +96,7 @@ export function serializeUser(user: User) {
     displayName: user.displayName,
     avatar: user.avatar,
     role: user.role,
+    status: user.status,
     createdAt: user.createdAt,
     handle: user.handle,
     profileVisibility: user.profileVisibility,

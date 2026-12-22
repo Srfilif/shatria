@@ -30,6 +30,36 @@ export function requireString(
   return trimmed;
 }
 
+/**
+ * Required string that keeps its exact bytes. Used for passwords: trimming
+ * would silently change what the player typed (NIST SP 800-63B).
+ */
+export function requireRawString(
+  value: unknown,
+  field: string,
+  { min = 1, max = 500 }: { min?: number; max?: number } = {},
+): string {
+  if (typeof value !== 'string') {
+    throw new ApiError(HttpStatus.BAD_REQUEST, 'invalid_request', `${field} is required.`);
+  }
+  const length = Array.from(value).length;
+  if (length < min) {
+    throw new ApiError(
+      HttpStatus.BAD_REQUEST,
+      'invalid_request',
+      `${field} must be at least ${min} characters.`,
+    );
+  }
+  if (length > max) {
+    throw new ApiError(
+      HttpStatus.BAD_REQUEST,
+      'invalid_request',
+      `${field} must be at most ${max} characters.`,
+    );
+  }
+  return value;
+}
+
 export function optionalString(value: unknown, max = 500): string | null {
   if (value == null) return null;
   if (typeof value !== 'string') {

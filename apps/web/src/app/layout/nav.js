@@ -13,6 +13,18 @@
  * @param {Array<{ id: string, group: string }>} sections
  * @returns {Array<{ id: string, items: Array<object> }>}
  */
+/**
+ * Drop the sections the current visitor may not open. Admins see everything;
+ * everyone else loses the staff-only entries (marked `adminOnly` in routes).
+ *
+ * @param {Array<object>} sections
+ * @param {boolean} isAdmin
+ * @returns {Array<object>}
+ */
+export function visibleSections(sections, isAdmin) {
+  return isAdmin ? sections : sections.filter(section => !section.adminOnly);
+}
+
 export function groupSections(sections) {
   const groups = [];
 

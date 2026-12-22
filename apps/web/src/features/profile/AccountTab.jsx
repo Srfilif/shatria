@@ -16,6 +16,7 @@ import { Grid2, Stack, StatGrid } from '../../shared/ui/layout.jsx';
 import { HistoryList, HistoryRow } from '../../shared/ui/lists.jsx';
 import { Link } from 'react-router-dom';
 import PublicProfileSettings from './PublicProfileSettings.jsx';
+import SecuritySettings from './SecuritySettings.jsx';
 
 const LB_CATEGORIES = [
   ['rating', 'account.lbRating'],
@@ -245,6 +246,8 @@ export default function AccountTab() {
       </Panel>
 
       <PublicProfileSettings />
+
+      <SecuritySettings />
 
       <Panel title={t('account.leaderboard')} subtitle={t('account.leaderboardSub')}>
         <div role="group" aria-label={t('account.lbCategories')} className="mb-3 flex flex-wrap gap-1.5">

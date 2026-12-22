@@ -52,6 +52,29 @@ export const api = {
   login: body => request('/auth/login', { method: 'POST', body }),
   logout: () => request('/auth/logout', { method: 'POST' }),
   me: () => request('/auth/me'),
+  verifyEmail: token => request('/auth/verify-email', { method: 'POST', body: { token } }),
+  resendVerification: email => request('/auth/resend-verification', { method: 'POST', body: { email } }),
+  forgotPassword: email => request('/auth/forgot-password', { method: 'POST', body: { email } }),
+  resetPassword: body => request('/auth/reset-password', { method: 'POST', body }),
+  changePassword: body => request('/auth/change-password', { method: 'POST', body }),
+
+  // Verified email change (phase 4). The link goes to the new address only.
+  requestEmailChange: body => request('/auth/email/change', { method: 'POST', body }),
+  confirmEmailChange: token => request('/auth/email/confirm', { method: 'POST', body: { token } }),
+
+  // Device sessions and the TOTP second factor (phase 3).
+  sessions: () => request('/auth/sessions'),
+  revokeSession: id => request(`/auth/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  revokeOtherSessions: () => request('/auth/sessions/revoke-others', { method: 'POST' }),
+  mfaStatus: () => request('/auth/mfa'),
+  startMfaSetup: password => request('/auth/mfa/setup', { method: 'POST', body: { password } }),
+  enableMfa: code => request('/auth/mfa/enable', { method: 'POST', body: { code } }),
+  disableMfa: body => request('/auth/mfa/disable', { method: 'POST', body }),
+  regenerateRecoveryCodes: password => request('/auth/mfa/recovery-codes', {
+    method: 'POST',
+    body: { password },
+  }),
+  loginMfa: body => request('/auth/login/mfa', { method: 'POST', body }),
 
   updateProfile: body => request('/account/profile', { method: 'PATCH', body }),
   games: (limit = 10) => request(`/account/games?limit=${limit}`),
@@ -94,4 +117,23 @@ export const api = {
   shop: () => request('/shop'),
   purchase: itemId => request('/shop/purchase', { method: 'POST', body: { itemId } }),
   equip: itemId => request('/shop/equip', { method: 'POST', body: { itemId } }),
+
+  // Staff only: every call returns 403 for a learner and 401 for a guest.
+  admin: {
+    overview: () => request('/admin/overview'),
+    users: ({ q = '', role = '', limit = 25, offset = 0 } = {}) => {
+      const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+      if (q) params.set('q', q);
+      if (role) params.set('role', role);
+      return request(`/admin/users?${params.toString()}`);
+    },
+    updateUser: (id, body) => request(`/admin/users/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
+    setUserPassword: (id, password) => request(`/admin/users/${encodeURIComponent(id)}/password`, {
+      method: 'POST',
+      body: { password },
+    }),
+    revokeUserSessions: id => request(`/admin/users/${encodeURIComponent(id)}/signout`, { method: 'POST' }),
+    deleteUser: id => request(`/admin/users/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+    audit: (limit = 50) => request(`/admin/audit?limit=${limit}`),
+  },
 };

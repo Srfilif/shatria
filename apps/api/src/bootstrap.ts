@@ -7,6 +7,7 @@ import path from 'node:path';
 import type { NextFunction, Request, Response } from 'express';
 import { AppModule } from './app.module';
 import { ApiExceptionFilter } from './common/exception.filter';
+import { resolvePrismaOptions } from './prisma/database-connection';
 
 interface CreateOptions {
   staticDir?: string | null;
@@ -21,6 +22,8 @@ interface CreateOptions {
 export async function createApiApplication(
   options: CreateOptions = {},
 ): Promise<NestExpressApplication> {
+  // Connect details must be known before Nest instantiates PrismaService.
+  await resolvePrismaOptions();
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bodyParser: false,
     logger: options.logger === false ? false : ['error', 'warn', 'log'],
@@ -51,8 +54,10 @@ export async function createApiApplication(
  * styles (React sets style attributes). HSTS is sent only when the deployment
  * says it is on HTTPS (COOKIE_SECURE=true), so local HTTP development works.
  */
-export function securityHeaders(_req: Request, res: Response, next: NextFunction): void {
+export function securityHeaders(req: Request, res: Response, next: NextFunction): void {
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  // Account payloads, sessions and rooms are per-user: no shared cache may keep them.
+  if (req.path.startsWith('/api')) res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');

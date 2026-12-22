@@ -132,15 +132,42 @@ export function AuthProvider({ children }) {
     }
   }, [hydrate, syncLearning]);
 
-  const signIn = useCallback(
-    credentials => authenticate(() => api.login(credentials)),
+  /**
+   * A password sign-in may stop at the second factor: the API answers
+   * `{ mfaRequired, challenge }` and no session exists yet. In that case the
+   * result is returned untouched and the page asks for the code.
+   */
+  const signIn = useCallback(async credentials => {
+    setBusy(true);
+    try {
+      const result = await api.login(credentials);
+      if (result?.mfaRequired) return result;
+      hydrate(result);
+      setStatus('authed');
+      syncLearning();
+      return result;
+    } finally {
+      setBusy(false);
+    }
+  }, [hydrate, syncLearning]);
+
+  const completeMfa = useCallback(
+    body => authenticate(() => api.loginMfa(body)),
     [authenticate],
   );
 
-  const signUp = useCallback(
-    details => authenticate(() => api.register(details)),
-    [authenticate],
-  );
+  /**
+   * Registration no longer opens a session: the account stays pending until
+   * the player opens the verification link. The result is returned as is.
+   */
+  const signUp = useCallback(async details => {
+    setBusy(true);
+    try {
+      return await api.register(details);
+    } finally {
+      setBusy(false);
+    }
+  }, []);
 
   const signOut = useCallback(async () => {
     try { await api.logout(); } catch { /* the local session must end regardless */ }
@@ -226,6 +253,7 @@ export function AuthProvider({ children }) {
     inventory: state.inventory,
     items: state.items,
     signIn,
+    completeMfa,
     signUp,
     signOut,
     recordLesson,
@@ -243,7 +271,7 @@ export function AuthProvider({ children }) {
     loadLeaderboard,
     loadProgress,
   }), [
-    status, busy, authed, state, signIn, signUp, signOut,
+    status, busy, authed, state, signIn, completeMfa, signUp, signOut,
     recordLesson, recordExercise, recordTactic, recordGame, syncLearning,
     purchase, equip, updateProfile, refresh,
     loadGames, loadLedger, loadLeaderboard, loadProgress,

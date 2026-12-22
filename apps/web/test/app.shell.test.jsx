@@ -50,6 +50,17 @@ describe('routes metadata', () => {
   });
 });
 
+describe('staff-only routes', () => {
+  it('sends a guest from /admin to the sign-in page', async () => {
+    renderAt('/admin');
+    await waitForPage();
+
+    expect(await screen.findByRole('heading', { name: 'Your account' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Admin/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '+ New lesson' })).not.toBeInTheDocument();
+  });
+});
+
 describe('application shell', () => {
   it('renders the dashboard with grouped navigation and a breadcrumb', async () => {
     renderAt('/');
@@ -58,10 +69,12 @@ describe('application shell', () => {
     expect(screen.getByText('Your chess training today')).toBeInTheDocument();
     const groups = [...document.querySelectorAll('[data-nav-group]')].map(node => node.textContent);
     // Tests run in English (jsdom reports en-US and no locale is stored).
-    expect(groups).toEqual(['Learn', 'AI Lab', 'Manage']);
+    // A guest has no staff section, so the "Manage" group is not rendered.
+    expect(groups).toEqual(['Learn', 'AI Lab']);
 
     const nav = screen.getByRole('navigation', { name: 'Sections' });
-    expect(within(nav).getAllByRole('link')).toHaveLength(SECTIONS.length);
+    const visible = SECTIONS.filter(section => !section.adminOnly);
+    expect(within(nav).getAllByRole('link')).toHaveLength(visible.length);
     expect(within(nav).getByRole('link', { current: 'page' })).toHaveTextContent('Dashboard');
     expect(screen.getByText(/Shatria \/ Learn \/ Dashboard/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Skip to content' })).toHaveAttribute('href', '#content');
@@ -228,16 +241,6 @@ describe('key section interactions', () => {
     expect(await screen.findByText('XP target per day')).toBeInTheDocument();
   });
 
-  it('opens the admin lesson editor', async () => {
-    const user = userEvent.setup();
-    renderAt('/admin');
-    await waitForPage();
-
-    await user.click(screen.getByRole('button', { name: '+ New lesson' }));
-    expect(await screen.findByText('Lesson details')).toBeInTheDocument();
-    expect(screen.getByText(/Steps \(1\)/)).toBeInTheDocument();
-  });
-
   it('renders the AI lessons catalogue', async () => {
     renderAt('/lessons');
     await waitForPage();
@@ -267,7 +270,8 @@ describe('every section renders', () => {
     admin: 'Content administration',
   };
 
-  for (const section of SECTIONS) {
+  // Admin is staff-only: a guest is redirected, so it is covered by its own test.
+  for (const section of SECTIONS.filter(section => !section.adminOnly)) {
     it(`renders ${section.id} without falling back to the error boundary`, async () => {
       const { unmount } = renderAt(section.path);
       await waitForPage();

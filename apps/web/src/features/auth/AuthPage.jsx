@@ -13,7 +13,7 @@ import { useI18n } from '../../shared/i18n/LocaleContext.jsx';
 import { Btn } from '../../shared/ui/buttons.jsx';
 import { Banner, Tag } from '../../shared/ui/feedback.jsx';
 import { TextInput } from '../../shared/ui/fields.jsx';
-import { ApiError } from '../../api/client.js';
+import { api, ApiError } from '../../api/client.js';
 import BrandMark from '../../app/layout/BrandMark.jsx';
 
 export default function AuthPage() {
@@ -23,12 +23,19 @@ export default function AuthPage() {
   // Only same-site paths: never redirect to an address taken from the URL.
   const rawNext = params.get('next') || '';
   const next = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/';
-  const { status, user, busy, signIn, signUp } = useAuth();
+  const { status, user, busy, signIn, completeMfa, signUp } = useAuth();
   const [mode, setMode] = useState('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [error, setError] = useState('');
+  // Set when the password is correct but the account has a second factor.
+  const [mfaChallenge, setMfaChallenge] = useState('');
+  const [mfaCode, setMfaCode] = useState('');
+  // Set when the account exists but its email is not verified yet.
+  const [pending, setPending] = useState(null);
+  const [resending, setResending] = useState(false);
+  const [resent, setResent] = useState(false);
 
   const switchMode = next => {
     setMode(next);
@@ -43,20 +50,73 @@ export default function AuthPage() {
       setError(t('auth.invalidEmail'));
       return;
     }
-    if (mode === 'signup' && password.length < 8) {
+    if (mode === 'signup' && Array.from(password).length < 10) {
       setError(t('auth.shortPassword'));
       return;
     }
     try {
       if (mode === 'signup') {
-        await signUp({ email: cleanEmail, password, displayName: displayName.trim() || undefined });
-      } else {
-        await signIn({ email: cleanEmail, password });
+        const result = await signUp({
+          email: cleanEmail,
+          password,
+          displayName: displayName.trim() || undefined,
+        });
+        // No session yet: the account waits for the verification link.
+        setPassword('');
+        setPending({ email: result?.email || cleanEmail });
+        return;
       }
+      const result = await signIn({ email: cleanEmail, password });
+      if (result?.mfaRequired) {
+        setPassword('');
+        setMfaCode('');
+        setMfaChallenge(result.challenge);
+        return;
+      }
+      navigate(next);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'email_not_verified') {
+        setPending({ email: cleanEmail });
+        return;
+      }
+      setError(err instanceof ApiError ? err.message : t('auth.errorGeneric'));
+    }
+  };
+
+  const verifyMfa = async event => {
+    event.preventDefault();
+    setError('');
+    const code = mfaCode.trim();
+    if (code.length < 6) {
+      setError(t('auth.mfaCodeRequired'));
+      return;
+    }
+    try {
+      await completeMfa({ challenge: mfaChallenge, code });
       navigate(next);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t('auth.errorGeneric'));
     }
+  };
+
+  const resend = async () => {
+    setResending(true);
+    setResent(false);
+    setError('');
+    try {
+      await api.resendVerification(pending.email);
+      setResent(true);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : t('auth.errorGeneric'));
+    } finally {
+      setResending(false);
+    }
+  };
+
+  const backToSignIn = () => {
+    setPending(null);
+    setResent(false);
+    setMode('signin');
   };
 
   return (
@@ -75,7 +135,57 @@ export default function AuthPage() {
             </div>
           </div>
 
-          {status === 'authed' ? (
+          {mfaChallenge ? (
+            <form className="mt-6 space-y-3" onSubmit={verifyMfa}>
+              <Banner tone="info" title={t('auth.mfaLoginTitle')}>
+                {t('auth.mfaLoginText')}
+              </Banner>
+              <TextInput
+                label={t('auth.mfaCode')}
+                value={mfaCode}
+                onChange={setMfaCode}
+                maxLength={20}
+                placeholder="123456"
+                hint={t('auth.mfaLoginHint')}
+              />
+              {error ? (
+                <p role="alert" className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">
+                  {error}
+                </p>
+              ) : null}
+              <Btn type="submit" fullWidth disabled={busy}>
+                {busy ? t('common.loading') : t('auth.mfaLoginSubmit')}
+              </Btn>
+              <Btn
+                variant="ghost"
+                onClick={() => {
+                  setMfaChallenge('');
+                  setMfaCode('');
+                  setError('');
+                }}
+              >
+                {t('auth.mfaLoginBack')}
+              </Btn>
+            </form>
+          ) : pending ? (
+            <div className="mt-6 space-y-3">
+              <Banner tone="info" title={t('auth.pendingTitle')}>
+                {t('auth.pendingText', { email: pending.email })}
+              </Banner>
+              {resent ? <Banner tone="success" title={t('auth.resent')} /> : null}
+              {error ? (
+                <p role="alert" className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">
+                  {error}
+                </p>
+              ) : null}
+              <div className="flex flex-wrap gap-2">
+                <Btn variant="secondary" disabled={resending} onClick={resend}>
+                  {resending ? t('common.loading') : t('auth.resend')}
+                </Btn>
+                <Btn variant="ghost" onClick={backToSignIn}>{t('auth.backToSignIn')}</Btn>
+              </div>
+            </div>
+          ) : status === 'authed' ? (
             <div className="mt-6 space-y-3">
               <Banner tone="success" title={t('auth.signedInAs', { name: user?.displayName || '' })}>
                 {t('auth.alreadyIn')}
@@ -142,6 +252,14 @@ export default function AuthPage() {
                   {busy ? t('common.loading') : t(mode === 'signup' ? 'auth.submitUp' : 'auth.submitIn')}
                 </Btn>
               </form>
+
+              {mode === 'signin' ? (
+                <p className="mt-3 text-xs">
+                  <Link to="/forgot-password" className="font-semibold text-accent hover:underline">
+                    {t('auth.forgotLink')}
+                  </Link>
+                </p>
+              ) : null}
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                 <button

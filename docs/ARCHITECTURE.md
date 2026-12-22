@@ -38,7 +38,8 @@ apps/api/
   ├── src/bootstrap.ts             Nest app: /api prefix, pipes, filter, static web build
   ├── src/app.module.ts            feature module composition
   ├── src/prisma/                  PrismaService + legacy progress migration
-  ├── src/auth/                    scrypt hashes, sessions, guards, DTOs
+  ├── src/auth/                    Argon2id, tokens, sessions, TOTP, guards, DTOs
+  ├── src/mail/                    SMTP/log transport and email templates
   ├── src/account/                 profile, history, ledger, leaderboard
   ├── src/progress/                lessons, exercises, tactics, games, import
   ├── src/shop/                    catalogue, purchase, equip
@@ -306,14 +307,23 @@ browser ──/api (HttpOnly cookie)──► Nest app ──► Prisma ──�
 
 | Path | Responsibility |
 |---|---|
-| `api/prisma/schema.prisma` | Models and column mappings; applied with `prisma db push`. |
+| `api/prisma/schema.prisma` | Models and column mappings; applied with `prisma db push`. Identity tables are documented in `docs/IDENTITY.md`. |
 | `api/src/prisma/prisma.service.ts` | Connect/disconnect lifecycle and `DATABASE_URL` validation. |
 | `api/src/prisma/legacy-progress.ts` | Folds `lesson_completions` into `lesson_progress` on boot. |
-| `api/src/auth/auth.service.ts` | Registration, login, scrypt hashes and opaque sessions. |
-| `api/src/auth/session.guard.ts` | Resolves the cookie into a request auth context or throws 401. |
+| `api/src/prisma/identity-backfill.ts` | Fills the normalized identity tables on boot (idempotent) and applies the one-time legacy decisions once. See `docs/IDENTITY.md`. |
+| `api/src/auth/auth.service.ts` | Registration, login (password + MFA challenge), email verification, verified email change, password reset/change, device sessions with idle and absolute expiry, remote revoke. |
+| `api/src/auth/passwords.ts` | Argon2id hashing, legacy scrypt verification with transparent rehash, token hashing, session cookie constants. |
+| `api/src/auth/password-policy.ts` | Length rules (10–128), local common-password blocklist, Unicode-safe counting. |
+| `api/src/auth/auth-tokens.ts` | Single-use verification/reset/MFA challenge tokens: SHA-256 at rest, TTL, atomic consume. |
+| `api/src/auth/mfa.service.ts` | TOTP enrolment, confirmation, disable, recovery codes and login verification. |
+| `api/src/auth/totp.ts` | RFC 6238 codes (SHA-1, 6 digits, 30 s) and `otpauth://` URLs, no extra dependency. |
+| `api/src/auth/secret-box.ts` | AES-256-GCM envelope for the TOTP secret; recovery-code hashing. |
+| `api/src/auth/request-meta.ts` | User agent plus salted SHA-256 of the client address for session metadata. |
+| `api/src/mail/mail.service.ts` | Account mail through SMTP, or the development log driver. |
+| `api/src/auth/session.guard.ts` | Resolves the cookie into a request auth context or throws 401. `permissions.guard.ts` does the same and adds role and permission checks from `rbac.ts` / `rbac.service.ts`. |
 | `api/src/domain/catalogue.ts` | Server-owned shop catalogue, free items, default loadout, starter coins. |
 | `api/src/domain/economy.ts` | XP/coin rewards, Elo updates, reputation formula, account serialization. |
-| `api/src/auth/auth.controller.ts` | Register, login, logout, session lookup. |
+| `api/src/auth/auth.controller.ts` | Register, login, MFA login, logout, verify email, resend, forgot/reset and change password, session list/revoke, MFA endpoints. |
 | `api/src/account/account.controller.ts` | Profile update, game history, ledger; leaderboard is public. |
 | `api/src/progress/progress.controller.ts` | Lesson, exercise, tactic and game events with server-decided rewards. |
 | `api/src/shop/shop.controller.ts` | Catalogue, transactional purchase, ownership-checked equip. |
@@ -321,14 +331,33 @@ browser ──/api (HttpOnly cookie)──► Nest app ──► Prisma ──�
 
 ### Session flow
 
-1. `POST /api/auth/register` hashes the password (scrypt + per-user salt) and creates the
-   `users`, `accounts`, `loadout` and free-inventory rows in one transaction.
-2. The session token is random; only its SHA-256 hash is stored. The browser receives it in an
+1. `POST /api/auth/register` hashes the password with Argon2id and creates the
+   `users`, `accounts`, `loadout`, free-inventory and normalized identity rows
+   (`user_profiles`, `user_preferences`, `user_privacy_settings`, `user_emails`) in one
+   transaction. The account starts `pending_verification` and no session opens.
+2. The API creates a single-use verification token (24 h) and emails the link. Opening
+   `POST /api/auth/verify-email` activates the account; then login opens the session.
+3. The session token is random; only its SHA-256 hash is stored. The browser receives it in an
    `HttpOnly; SameSite=Lax` cookie (`Secure` when `COOKIE_SECURE=true`).
-3. Each request runs through `SessionGuard`, which loads session → user and rejects anonymous
+4. Each request runs through `SessionGuard`, which loads session → user and rejects anonymous
    callers with 401.
-4. In development Vite proxies `/api` so the cookie is same-origin; in production Nest serves
+5. In development Vite proxies `/api` so the cookie is same-origin; in production Nest serves
    `apps/web/dist` itself.
+
+### Second factor and device sessions
+
+```
+POST /api/auth/login ──► password ok ──► MFA on? ── no ──► session cookie
+                                      └── yes ─► { mfaRequired, challenge }
+POST /api/auth/login/mfa ──► challenge + TOTP/recovery code ──► session cookie
+```
+
+The session row stores a public `id`, the user agent and a salted hash of the
+address. `GET /api/auth/sessions` lists the devices and `DELETE
+/api/auth/sessions/:id` (or `POST /api/auth/sessions/revoke-others`) closes
+them; ownership is checked again on the server. The TOTP secret is encrypted
+with `MFA_ENCRYPTION_KEY`; recovery codes are SHA-256 hashes and work once.
+The matched TOTP step is stored so a code cannot open two sessions.
 
 ### Progression flow
 

@@ -31,3 +31,9 @@ node_trace.*.log
 
 # Generated duplicate of the brand guide used only for publishing as an artifact
 brand/guide/artifact.html
+
+.secrets/
+/amplify.local.json
+
+/.amplify/
+packages/chess-core/cjs/

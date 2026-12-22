@@ -47,7 +47,9 @@ export const SECTIONS = [
   { id: 'arena', path: '/arena', icon: '🏟️', labelKey: 'nav.arena', group: 'ailab', element: ArenaPage },
   { id: 'brain', path: '/brain', icon: '🫀', labelKey: 'nav.brain', group: 'ailab', element: BrainPage },
 
-  { id: 'admin', path: '/admin', icon: '🛠️', labelKey: 'nav.admin', group: 'manage', element: AdminPage },
+  // `adminOnly` hides the section from the navigation and gates its route: the
+  // page is for staff, not for every visitor who signs up.
+  { id: 'admin', path: '/admin', icon: '🛠️', labelKey: 'nav.admin', group: 'manage', element: AdminPage, adminOnly: true },
 ];
 
 export const NAV_GROUPS = ['learn', 'ailab', 'manage'];

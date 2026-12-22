@@ -8,9 +8,10 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../providers/AuthProvider.jsx';
 import { useI18n } from '../../../shared/i18n/LocaleContext.jsx';
 import { SECTIONS } from '../../routes.jsx';
-import { filterSections, groupSections } from '../nav.js';
+import { filterSections, groupSections, visibleSections } from '../nav.js';
 import SectionIcon from '../SectionIcon.jsx';
 import HeaderIconButton from './HeaderIconButton.jsx';
 import { SearchIcon } from './icons.jsx';
@@ -20,6 +21,7 @@ const optionId = sectionId => `navbar-search-option-${sectionId}`;
 
 export default function NavbarSearch({ isMobile }) {
   const { t } = useI18n();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const rootRef = useRef(null);
@@ -28,9 +30,13 @@ export default function NavbarSearch({ isMobile }) {
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
 
+  const sections = useMemo(
+    () => visibleSections(SECTIONS, user?.role === 'admin'),
+    [user?.role],
+  );
   const results = useMemo(
-    () => filterSections(SECTIONS, query, t),
-    [query, t],
+    () => filterSections(sections, query, t),
+    [sections, query, t],
   );
   const groups = useMemo(() => groupSections(results), [results]);
   const activeId = results[activeIndex]?.id;

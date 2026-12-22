@@ -23,6 +23,20 @@ model User {
   role         String   @default("learner")
   createdAt    DateTime @map("created_at") @db.Timestamptz(3)
 
+  // Account lifecycle: active | pending_verification | suspended | banned |
+  // pending_deletion | deleted. `disabled_at` is kept as a mirror for the
+  // existing guards until the RBAC phase reads `status` directly.
+  status            String    @default("active")
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  lastLoginAt       DateTime? @map("last_login_at") @db.Timestamptz(3)
+  emailVerifiedAt   DateTime? @map("email_verified_at") @db.Timestamptz(3)
+  passwordChangedAt DateTime? @map("password_changed_at") @db.Timestamptz(3)
+  deletedAt         DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  // Staff can suspend an account. A suspended account cannot sign in and its
+  // open sessions stop working.
+  disabledAt DateTime? @map("disabled_at") @db.Timestamptz(3)
+
   // Social: everything public is opt-in (private by default).
   handle            String?  @unique
   profileVisibility String   @default("private") @map("profile_visibility")
@@ -45,14 +59,38 @@ model User {
   tacticSolves TacticSolve[]
   ledger       LedgerEntry[]
 
+  // Normalised identity (phase 1). The columns above stay as the public
+  // contract; these rows are written in the same transaction.
+  identityProfile UserProfile?
+  preferences     UserPreferences?
+  privacy         UserPrivacySettings?
+  emails          UserEmail[]
+  consents        UserConsent[]
+  deletionRequest UserDeletionRequest?
+  authTokens      AuthToken[]
+  mfa             MfaCredential?
+  mfaRecoveryCodes MfaRecoveryCode[]
+  roles           UserRole[]
+
+  @@index([status])
   @@map("users")
 }
 
+/// One row per signed-in device. `token_hash` stays the primary key so the
+/// guard lookup keeps one index; `id` is the public identifier the owner sees
+/// in the session list (the token hash never leaves the server).
 model Session {
-  tokenHash String   @id @map("token_hash")
-  userId    String   @map("user_id")
-  createdAt DateTime @map("created_at") @db.Timestamptz(3)
-  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  tokenHash  String    @id @map("token_hash")
+  id         String    @unique @default(uuid())
+  userId     String    @map("user_id")
+  createdAt  DateTime  @map("created_at") @db.Timestamptz(3)
+  /// Sliding idle expiry: moves forward with activity (phase 4).
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  /// Hard cap measured from `created_at`. Activity never moves it.
+  absoluteExpiresAt DateTime @map("absolute_expires_at") @db.Timestamptz(3)
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(3)
+  userAgent  String?   @map("user_agent")
+  ipHash     String?   @map("ip_hash")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -253,6 +291,197 @@ model Notification {
   @@index([userId, readAt])
   @@index([userId, createdAt])
   @@map("notifications")
+}
+
+/// Staff action trail. Actor and target are stored as text, not foreign keys,
+/// so the log survives an account deletion.
+model AdminAudit {
+  id          Int      @id @default(autoincrement())
+  actorId     String   @map("actor_id")
+  actorEmail  String   @map("actor_email")
+  action      String
+  targetId    String?  @map("target_id")
+  targetEmail String?  @map("target_email")
+  detail      Json     @default("{}")
+  createdAt   DateTime @map("created_at") @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@map("admin_audit")
+}
+
+/// Public identity, separated from authentication and state (phase 1).
+model UserProfile {
+  userId      String   @id @map("user_id")
+  displayName String   @map("display_name")
+  handle      String?  @unique
+  bio         String?
+  avatar      String   @default("♟")
+  createdAt   DateTime @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+model UserPreferences {
+  userId               String   @id @map("user_id")
+  locale               String   @default("en")
+  theme                String   @default("system")
+  dailyGoalXp          Int      @default(50) @map("daily_goal_xp")
+  emailNotifications   Boolean  @default(true) @map("email_notifications")
+  productNotifications Boolean  @default(true) @map("product_notifications")
+  updatedAt            DateTime @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_preferences")
+}
+
+/// Visibility is opt-in: everything starts private.
+model UserPrivacySettings {
+  userId              String   @id @map("user_id")
+  profileVisibility   String   @default("private") @map("profile_visibility")
+  statsVisibility     String   @default("private") @map("stats_visibility")
+  activityVisibility  String   @default("private") @map("activity_visibility")
+  friendsVisibility   String   @default("private") @map("friends_visibility")
+  allowFriendRequests Boolean  @default(true) @map("allow_friend_requests")
+  allowChallenges     Boolean  @default(true) @map("allow_challenges")
+  allowMessages       Boolean  @default(false) @map("allow_messages")
+  leaderboardOptIn    Boolean  @default(false) @map("leaderboard_opt_in")
+  updatedAt           DateTime @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_privacy_settings")
+}
+
+/// Every address an account can use. `verified_at` is null until the owner
+/// proves control of the address (phase 2).
+model UserEmail {
+  id         String    @id
+  userId     String    @map("user_id")
+  email      String    @unique
+  verifiedAt DateTime? @map("verified_at") @db.Timestamptz(3)
+  isPrimary  Boolean   @default(false) @map("is_primary")
+  createdAt  DateTime  @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_emails")
+}
+
+/// Policies the account accepted, with the version and the moment.
+model UserConsent {
+  id         String   @id
+  userId     String   @map("user_id")
+  policy     String
+  version    String
+  acceptedAt DateTime @map("accepted_at") @db.Timestamptz(3)
+  ipHash     String?  @map("ip_hash")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, policy, version])
+  @@index([userId])
+  @@map("user_consents")
+}
+
+/// A player asks to delete the account; the retention task processes it.
+model UserDeletionRequest {
+  id          String    @id
+  userId      String    @unique @map("user_id")
+  status      String    @default("pending")
+  reason      String?
+  requestedAt DateTime  @map("requested_at") @db.Timestamptz(3)
+  scheduledAt DateTime? @map("scheduled_at") @db.Timestamptz(3)
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(3)
+  cancelledAt DateTime? @map("cancelled_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, scheduledAt])
+  @@map("user_deletion_requests")
+}
+
+/// Single-use secrets for email verification, password reset and email
+/// change. Only the SHA-256 hash is stored; the raw token travels by email.
+model AuthToken {
+  id         String    @id
+  userId     String    @map("user_id")
+  type       String
+  tokenHash  String    @unique @map("token_hash")
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(3)
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(3)
+  createdAt  DateTime  @map("created_at") @db.Timestamptz(3)
+  ipHash     String?   @map("ip_hash")
+  /// Short JSON payload for the token type. `email_change` keeps the pending
+  /// address here; it is never trusted without the token itself.
+  context    String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@index([expiresAt])
+  @@map("auth_tokens")
+}
+
+/// Roles of an account (phase 4). `users.role` stays as a mirror for the
+/// existing guards and the admin list; this table is the source of truth and
+/// allows more than one role per account.
+model UserRole {
+  userId       String   @map("user_id")
+  role         String
+  assignedAt   DateTime @default(now()) @map("assigned_at") @db.Timestamptz(3)
+  assignedById String?  @map("assigned_by_id")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, role])
+  @@index([role])
+  @@map("user_roles")
+}
+
+/// TOTP second factor (phase 3). The base32 secret is stored encrypted with
+/// AES-256-GCM; `enabled_at` is null while the player is still confirming the
+/// first code from their authenticator app.
+model MfaCredential {
+  userId     String    @id @map("user_id")
+  secret     String
+  enabledAt  DateTime? @map("enabled_at") @db.Timestamptz(3)
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(3)
+  createdAt  DateTime  @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("mfa_credentials")
+}
+
+/// Single-use recovery codes for a lost authenticator. Only the SHA-256 hash
+/// is stored, like the email and reset tokens.
+model MfaRecoveryCode {
+  id        String    @id
+  userId    String    @map("user_id")
+  codeHash  String    @unique @map("code_hash")
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("mfa_recovery_codes")
+}
+
+/// One-off data backfills already applied. Keeps legacy fixes from running
+/// twice on a later deployment.
+model DataMigration {
+  id        String   @id
+  appliedAt DateTime @map("applied_at") @db.Timestamptz(3)
+
+  @@map("data_migrations")
 }
 
 /// Online (human vs human) rating per time-control pool, Glicko-2.

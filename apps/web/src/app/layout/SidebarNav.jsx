@@ -9,19 +9,25 @@
 
 import { useMemo, useState } from 'react';
 import { NavLink } from 'react-router-dom';
+import { useAuth } from '../providers/AuthProvider.jsx';
 import { useI18n } from '../../shared/i18n/LocaleContext.jsx';
 import { SECTIONS } from '../routes.jsx';
-import { filterSections, groupSections } from './nav.js';
+import { filterSections, groupSections, visibleSections } from './nav.js';
 import SectionIcon from './SectionIcon.jsx';
 
 export default function SidebarNav({ onNavigate = null }) {
   const { t } = useI18n();
+  const { user } = useAuth();
   const [query, setQuery] = useState('');
   const [closedGroups, setClosedGroups] = useState(() => new Set());
 
+  const sections = useMemo(
+    () => visibleSections(SECTIONS, user?.role === 'admin'),
+    [user?.role],
+  );
   const groups = useMemo(
-    () => groupSections(filterSections(SECTIONS, query, t)),
-    [query, t],
+    () => groupSections(filterSections(sections, query, t)),
+    [sections, query, t],
   );
 
   const isSearching = query.trim().length > 0;

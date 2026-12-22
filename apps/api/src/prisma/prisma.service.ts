@@ -1,5 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
+import { prismaOptions } from './database-connection';
+import { backfillIdentityRecords } from './identity-backfill';
 import { migrateLegacyProgress } from './legacy-progress';
 
 @Injectable()
@@ -7,13 +9,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   private readonly logger = new Logger(PrismaService.name);
 
   constructor() {
-    const url = process.env.DATABASE_URL;
-    if (!url) {
-      throw new Error(
-        'DATABASE_URL is not set. Copy apps/api/.env.example to apps/api/.env and point it at PostgreSQL.',
-      );
-    }
-    super({ datasourceUrl: url });
+    super(prismaOptions());
   }
 
   async onModuleInit(): Promise<void> {
@@ -24,6 +20,21 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     } catch (error) {
       this.logger.warn(
         `Legacy progress migration skipped: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+
+    try {
+      const identity = await backfillIdentityRecords(this);
+      const created =
+        identity.profiles + identity.preferences + identity.privacy + identity.emails;
+      if (created > 0 || identity.legacyApplied) {
+        this.logger.log(
+          `Identity backfill: ${created} row(s) created, legacy decisions ${identity.legacyApplied ? 'applied' : 'already present'}.`,
+        );
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Identity backfill skipped: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
   }

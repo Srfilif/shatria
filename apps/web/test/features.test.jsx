@@ -11,6 +11,10 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import App from '../src/app/App.jsx';
+import { FeedbackProvider } from '../src/app/providers/FeedbackProvider.jsx';
+import { LabProvider } from '../src/app/providers/LabProvider.jsx';
+import AdminPage from '../src/features/admin/AdminPage.jsx';
+import { LocaleProvider } from '../src/shared/i18n/LocaleContext.jsx';
 import { SAMPLE_PGN } from '../src/analysis/samples.js';
 
 function renderAt(path = '/') {
@@ -146,10 +150,22 @@ describe('arena plays a real match', () => {
 
 describe('admin validates before saving', () => {
   it('shows validation errors when saving an empty lesson', async () => {
+    // The /admin route is gated behind the admin role, so render the page
+    // itself inside its providers instead of signing in as staff.
     const user = userEvent.setup();
-    renderAt('/admin');
-    await waitForPage();
+    render(
+      <MemoryRouter initialEntries={['/admin']}>
+        <LocaleProvider>
+          <FeedbackProvider>
+            <LabProvider>
+              <AdminPage />
+            </LabProvider>
+          </FeedbackProvider>
+        </LocaleProvider>
+      </MemoryRouter>,
+    );
 
+    await user.click(screen.getByRole('tab', { name: 'Content' }));
     await user.click(screen.getByRole('button', { name: '+ New lesson' }));
     expect(await screen.findByText('Lesson details')).toBeInTheDocument();
 
